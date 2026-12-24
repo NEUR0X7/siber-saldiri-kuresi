@@ -1,5 +1,6 @@
 const YENILE = 5 * 60_000;        // sunucu kaynakları zaten 15 dakikada bir okur
 const ANAHTAR_BEKLE = 10_000;     // anahtar dosyası kaydedilince sayfa kendiliğinden açılsın
+const CEVIRI_BEKLE = 20_000;       // yerelde çeviri arka planda bitince başlıklar yenilensin
 const YAY_ARALIGI = 0.75;         // saniye; yayların sıklığı canlandırmadır, toplam saldırı hızı değildir
 
 const ESKIME = 3 * 3600_000;      // yayındaki veri bundan eskiyse güncellenemiyor sayılır
@@ -14,14 +15,15 @@ export function veriIzle(bildir) {
       if (!y.ok) throw new Error(y.status);
       veri = await y.json();
       if (veri.hazirlandi && Date.now() - new Date(veri.hazirlandi) > ESKIME) {
-        for (const k of [veri.radar, veri.fidye]) if (k.durum === 'tamam') k.durum = 'eski';
+        for (const k of [veri.radar, veri.fidye, veri.haber]) if (k?.durum === 'tamam') k.durum = 'eski';
       }
     } catch {
       veri = null; // sunucu kapalı ya da veri dosyası yok
     }
     bildir(veri);
     const bekliyor = !veri || veri.radar.durum.startsWith('anahtar');
-    zamanlayici = setTimeout(oku, bekliyor ? ANAHTAR_BEKLE : YENILE);
+    const cevriliyor = veri?.haber?.haberler && !veri.haber.ceviri;
+    zamanlayici = setTimeout(oku, bekliyor ? ANAHTAR_BEKLE : cevriliyor ? CEVIRI_BEKLE : YENILE);
   }
   oku();
   return () => clearTimeout(zamanlayici);

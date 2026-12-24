@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#16181A">
 <title>Siber saldırı küresi</title>
-<meta name="description" content="Son 24 saatin siber saldırı oranlarını ülkeden ülkeye gösteren üç boyutlu dünya. Veriler Cloudflare Radar ve ransomware.live'dan.">
+<meta name="description" content="Son 24 saatin siber saldırılarını, olaylarını ve güvenlik haberlerini ülke ülke gösteren üç boyutlu dünya.">
 <meta property="og:title" content="Siber saldırı küresi">
 <meta property="og:description" content="Son 24 saatin siber saldırı oranları, ülkeden ülkeye.">
 <meta property="og:type" content="website">
@@ -29,22 +29,55 @@
     </div>
   </header>
 
+  <section class="kose" id="turkiye" aria-labelledby="turkiye-ad">
+    <h2 id="turkiye-ad">Türkiye</h2>
+    <button type="button" id="turkiye-ac">Özeti aç</button>
+    <dl class="kose-sayi" id="turkiye-sayi"></dl>
+    <p class="kose-nereden" id="turkiye-nereden"></p>
+    <ol id="turkiye-liste"></ol>
+  </section>
+
   <aside class="ozet" id="ozet" aria-labelledby="ozet-ad" hidden>
     <button type="button" class="kapat" id="ozet-kapat">Genel görünüm</button>
     <h2 id="ozet-ad" tabindex="-1"></h2>
     <p class="not" id="ozet-not"></p>
-    <dl class="ikili" id="ozet-oran">
-      <div><dt>Hedef olarak</dt><dd id="ozet-hedef"></dd></div>
-      <div><dt>Kaynak olarak</dt><dd id="ozet-kaynak"></dd></div>
-    </dl>
-    <section id="ozet-nereden"><h3>En çok nereden</h3><ol></ol></section>
-    <section id="ozet-nereye"><h3>En çok nereye</h3><ol></ol></section>
-    <section id="ozet-fidye"><h3>Fidye yazılımı duyuruları</h3><ol id="ozet-son"></ol></section>
+    <div id="ozet-govde">
+      <section>
+        <h3>Siber saldırılar</h3>
+        <dl class="bilgi" id="ozet-saldiri"></dl>
+        <p class="yok" id="ozet-saldiri-bos"></p>
+      </section>
+      <section><h3>Siber olaylar</h3><ol id="ozet-olay"></ol></section>
+      <section><h3>Siber güvenlik</h3><ol id="ozet-guvenlik"></ol></section>
+      <p class="yok ceviri-notu"></p>
+    </div>
   </aside>
 
-  <section class="kayit" aria-labelledby="kayit-baslik">
-    <h2 id="kayit-baslik">Fidye yazılımı kaydı</h2>
-    <div class="akis"><ol id="akis"></ol><p class="yok" id="akis-bos" hidden>Kayıt şu an okunamıyor</p></div>
+  <aside class="ozet" id="olay" aria-labelledby="olay-ad" hidden>
+    <button type="button" class="kapat" id="olay-kapat">Genel görünüm</button>
+    <h2 id="olay-ad" tabindex="-1"></h2>
+    <p class="not" id="olay-tur"></p>
+    <dl class="bilgi" id="olay-bilgi"></dl>
+    <section id="olay-grup">
+      <h3 id="olay-grup-ad"></h3>
+      <dl class="bilgi" id="olay-grup-bilgi"></dl>
+      <p class="tanim" id="olay-tanim" lang="en"></p>
+    </section>
+    <p class="not">Duyuru grubun kendi iddiasına dayanır, doğrulanmamış olabilir.</p>
+    <p class="baglantilar">
+      <a id="olay-kayit" target="_blank" rel="noopener noreferrer">Kaynaktaki kayıt</a>
+      <a id="olay-profil" target="_blank" rel="noopener noreferrer">Grubun profili</a>
+    </p>
+    <button type="button" id="olay-ulke"></button>
+  </aside>
+
+  <section class="kayit" aria-label="Kayıt ve haberler">
+    <div class="sekmeler" role="tablist" aria-label="Kayıt ve haberler">
+      <button type="button" role="tab" id="sekme-kayit" aria-controls="bolum-kayit" aria-selected="true">Fidye yazılımı</button>
+      <button type="button" role="tab" id="sekme-haber" aria-controls="bolum-haber" aria-selected="false" tabindex="-1">Haberler</button>
+    </div>
+    <div class="akis" id="bolum-kayit" role="tabpanel" aria-labelledby="sekme-kayit"><ol id="akis"></ol><p class="yok" id="akis-bos" hidden>Kayıt şu an okunamıyor</p></div>
+    <div class="akis" id="bolum-haber" role="tabpanel" aria-labelledby="sekme-haber" hidden><ol id="haberler"></ol><p class="yok" id="haber-bos">Haberler alınıyor</p><p class="yok ceviri-notu"></p></div>
   </section>
 
   <footer class="alt">
@@ -56,7 +89,7 @@
     <p class="kaynaklar">Kaynaklar:
       <a href="https://radar.cloudflare.com/security" target="_blank" rel="noopener">Cloudflare Radar</a>
       (<a href="https://creativecommons.org/licenses/by-nc/4.0/deed.tr" target="_blank" rel="noopener">CC BY-NC 4.0</a>)<span id="radar-an"></span>;
-      <a href="https://www.ransomware.live" target="_blank" rel="noopener">ransomware.live</a><span id="fidye-an"></span></p>
+      <a href="https://www.ransomware.live" target="_blank" rel="noopener">ransomware.live</a><span id="fidye-an"></span><span id="haber-an"></span></p>
   </footer>
 </div>
 

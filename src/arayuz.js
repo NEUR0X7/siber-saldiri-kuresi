@@ -3,7 +3,12 @@ const yuzde = new Intl.NumberFormat('tr-TR', { style: 'percent', maximumSignific
 const sayi = new Intl.NumberFormat('tr-TR');
 const gunSaat = new Intl.DateTimeFormat('tr-TR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 const bolgeAdi = new Intl.DisplayNames('tr', { type: 'region', fallback: 'none' });
+const gun = new Intl.DateTimeFormat('tr-TR', { day: 'numeric', month: 'long', year: 'numeric' });
+const gecen = new Intl.RelativeTimeFormat('tr', { numeric: 'auto' });
 const GUN = 24 * 3600_000;
+const OZET_SINIRI = 6;    // ülke özetinde bölüm başına satır
+const BASIN_SINIRI = 4;   // bunlardan sonra ülke basınından satır
+const HABER_SINIRI = 40; // haber sekmesindeki satır
 const yerel = ['localhost', '127.0.0.1'].includes(location.hostname);
 
 const oran = (v) => (v == null ? 'Veri yok' : v < 0.01 ? `<${yuzde.format(0.0001)}` : yuzde.format(v / 100));
@@ -21,6 +26,12 @@ const SEKTOR = {
   Hospitality: 'Turizm ve konaklama', 'Hospitality and Tourism': 'Turizm ve konaklama', 'Energy & Utilities': 'Enerji',
   Energy: 'Enerji', Education: 'Eğitim', Construction: 'İnşaat', Telecommunication: 'Telekom', Telecommunications: 'Telekom',
 };
+// MITRE ATT&CK taktikleri
+const TAKTIK = {
+  TA0043: 'keşif', TA0042: 'altyapı hazırlama', TA0001: 'ilk erişim', TA0002: 'kod çalıştırma', TA0003: 'kalıcılık',
+  TA0004: 'yetki yükseltme', TA0005: 'savunmadan kaçınma', TA0006: 'parola ele geçirme', TA0007: 'ağı keşfetme',
+  TA0008: 'ağda yayılma', TA0009: 'veri toplama', TA0011: 'uzaktan komuta', TA0010: 'veri sızdırma', TA0040: 'şifreleme ve zarar verme',
+};
 const sektorAdi = (s) => SEKTOR[s] ?? (!s || /^(other|not found)$/i.test(s) ? 'Sektör belirsiz' : s);
 
 function el(etiket, sinif, metin) {
@@ -30,11 +41,64 @@ function el(etiket, sinif, metin) {
   return e;
 }
 
+function once(z) {
+  const dk = Math.round((new Date(z) - Date.now()) / 60_000);
+  if (dk > -60) return gecen.format(Math.min(dk, -1), 'minute');
+  return dk > -36 * 60 ? gecen.format(Math.round(dk / 60), 'hour') : gecen.format(Math.round(dk / 1440), 'day');
+}
+
+const sonGun = (z) => Date.now() - new Date(z) < GUN;
+
+function haberSatiri(h) {
+  const li = el('li');
+  const a = el('a', 'haber');
+  a.href = h.adres;
+  a.target = '_blank';
+  a.rel = 'noopener noreferrer';
+  const baslik = el('span', 'baslik-metni', h.tr ?? h.baslik);
+  if (h.tr) a.title = `Özgün başlık: ${h.baslik}`;
+  else baslik.lang = h.dil;
+  const zaman = el('time', null, once(h.zaman));
+  zaman.dateTime = h.zaman;
+  const alt = el('span', 'tur', `${h.kaynak}${h.resmi ? ' (resmî)' : ''}, `);
+  alt.append(zaman);
+  a.append(baslik, alt);
+  li.append(a);
+  return li;
+}
+
+function bilgiDoldur(id, satirlar) {
+  $(id).replaceChildren(...satirlar.filter(([, deger]) => deger).map(([ad, deger]) => {
+    const d = el('div');
+    d.append(el('dt', null, ad), el('dd', null, deger));
+    return d;
+  }));
+}
+
 export class Arayuz {
-  constructor({ sakin, ulkeSec }) {
+  constructor({ sakin, ulkeSec, olaySec }) {
     this.sakin = sakin;
     this.ulkeSec = ulkeSec;
+    this.olaySec = olaySec;
     this.satirlar = new Map();
+
+    const sekmeler = [$('sekme-kayit'), $('sekme-haber')];
+    const ac = (secilen) => {
+      for (const s of sekmeler) {
+        s.setAttribute('aria-selected', s === secilen);
+        s.tabIndex = s === secilen ? 0 : -1;
+        $(s.getAttribute('aria-controls')).hidden = s !== secilen;
+      }
+    };
+    for (const s of sekmeler) {
+      s.addEventListener('click', () => ac(s));
+      s.addEventListener('keydown', (e) => {
+        if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+        const diger = sekmeler.find((x) => x !== s);
+        ac(diger);
+        diger.focus();
+      });
+    }
   }
 
   ulkeAdi(kod, ulkeler) {
@@ -60,6 +124,7 @@ export class Arayuz {
     const an = (k) => (k?.guncelleme ? `, ${tarih(k.guncelleme)}${k.durum === 'eski' ? ' (güncellenemiyor)' : ''}` : ', okunamadı');
     $('radar-an').textContent = r?.startsWith('anahtar') ? ', anahtar bekliyor' : an(veri?.radar);
     $('fidye-an').textContent = an(veri?.fidye);
+    $('haber-an').textContent = veri?.haber?.kaynakSayisi ? `; ${veri.haber.kaynakSayisi} haber ve resmî uyarı kaynağı${an(veri.haber)}` : '';
   }
 
   oranlar(veri) {
@@ -78,7 +143,7 @@ export class Arayuz {
     const olaylar = veri?.fidye.olaylar ?? [];
     const kutular = [];
     if (olaylar.length) {
-      const son = olaylar.filter((o) => Date.now() - new Date(o.zaman) < GUN).length;
+      const son = olaylar.filter((o) => sonGun(o.zaman)).length;
       const gruplar = new Map();
       for (const o of olaylar) if (o.grup) gruplar.set(o.grup, (gruplar.get(o.grup) ?? 0) + 1);
       const [grup, adet] = [...gruplar].sort((a, b) => b[1] - a[1])[0] ?? [];
@@ -93,12 +158,9 @@ export class Arayuz {
 
   satir(olay, ulkeler) {
     const li = el('li');
-    const ulke = ulkeler.get(olay.ulke);
-    const kutu = el(ulke ? 'button' : 'div', 'satir');
-    if (ulke) {
-      kutu.type = 'button';
-      kutu.addEventListener('click', (e) => this.ulkeSec(ulke, e.detail === 0));
-    }
+    const kutu = el('button', 'satir');
+    kutu.type = 'button';
+    kutu.addEventListener('click', (e) => this.olaySec(olay, e.detail === 0));
     const zaman = el('time', null, tarih(olay.zaman));
     zaman.dateTime = olay.zaman;
     kutu.append(zaman, el('span', 'yer', this.ulkeAdi(olay.ulke, ulkeler)),
@@ -114,6 +176,66 @@ export class Arayuz {
     $('akis-bos').hidden = olaylar.length > 0;
   }
 
+  haberler(haber) {
+    const liste = (haber?.haberler ?? []).filter((h) => !h.ulke); // ülke yayınları ülke özetinde
+    $('haberler').replaceChildren(...liste.slice(0, HABER_SINIRI).map(haberSatiri));
+    const ceviri = haber?.ceviri;
+    for (const n of document.querySelectorAll('.ceviri-notu')) {
+      n.textContent = !haber?.haberler ? '' : ceviri === 'tamam' || haber.haberler.some((h) => h.tr)
+        ? 'Yabancı başlıklar otomatik çevrilir. Özgünü, başlığın üzerinde bekleyince görünür.'
+        : ceviri ? 'Çeviri şu an çalışmıyor, başlıklar özgün dilinde.' : 'Başlıklar Türkçeye çevriliyor.';
+    }
+    $('haber-bos').hidden = liste.length > 0;
+    $('haber-bos').textContent = haber ? 'Haberler şu an okunamıyor' : 'Haberler alınıyor';
+  }
+
+  olay(olay, { veri, olaylar, ulkeler }) {
+    const ulke = ulkeler.get(olay.ulke);
+    const profil = veri?.fidye.gruplar?.[olay.grup?.toLowerCase()];
+    const ayniGrup = olaylar.filter((o) => o.grup && o.grup === olay.grup);
+    const sektor = sektorAdi(olay.sektor);
+    this.ozetiKapat();
+    $('olay').hidden = false;
+    $('olay').scrollTop = 0;
+    $('olay-ad').textContent = this.ulkeAdi(olay.ulke, ulkeler);
+    $('olay-tur').textContent = 'Fidye yazılımı duyurusu';
+    bilgiDoldur('olay-bilgi', [
+      ['Sektör', sektor === 'Sektör belirsiz' ? 'Belirsiz' : sektor],
+      ['Duyuru', tarih(olay.zaman)],
+      ['Tahmini saldırı', olay.saldiri && gun.format(new Date(olay.saldiri))],
+      ['Çalındığı iddia edilen veri', olay.boyut],
+    ]);
+    $('olay-grup').hidden = !olay.grup;
+    $('olay-grup-ad').textContent = `Saldırıyı üstlenen: ${olay.grup}`;
+    const taktikler = (profil?.taktikler ?? []).map((t) => TAKTIK[t]).filter(Boolean);
+    bilgiDoldur('olay-grup-bilgi', [
+      ['İzlenmeye başlandığı tarih', profil?.ilk && gun.format(new Date(profil.ilk))],
+      [`Son ${olaylar.length} duyuruda`, `${sayi.format(ayniGrup.length)} duyuru`],
+      ['Bilinen taktikleri', taktikler.join(', ')],
+    ]);
+    $('olay-tanim').textContent = profil?.tr ?? profil?.aciklama ?? '';
+    $('olay-tanim').lang = profil?.tr ? 'tr' : 'en';
+    $('olay-tanim').hidden = !profil?.aciklama;
+    for (const [id, adres] of [['olay-kayit', olay.kayit], ['olay-profil', profil?.adres]]) {
+      $(id).hidden = !adres;
+      if (adres) $(id).href = adres;
+    }
+    $('olay-ulke').hidden = !ulke;
+    if (ulke) {
+      $('olay-ulke').textContent = `Ülke özeti: ${ulke.ad}`;
+      $('olay-ulke').onclick = (e) => this.ulkeSec(ulke, e.detail === 0);
+    }
+    this.vurgulu?.classList.remove('simdi');
+    this.sec(olay);
+  }
+
+  // Açık olan olayın satırını işaretler.
+  sec(olay) {
+    this.secilen?.querySelector('.satir').removeAttribute('aria-current');
+    this.secilen = olay && this.satirlar.get(olay.anahtar);
+    this.secilen?.querySelector('.satir').setAttribute('aria-current', 'true');
+  }
+
   // Kayıttaki olayı kürede çakan halkayla birlikte vurgular.
   vurgula(olay) {
     this.vurgulu?.classList.remove('simdi');
@@ -125,39 +247,97 @@ export class Arayuz {
     kap.scrollTo({ top: Math.max(0, this.vurgulu.offsetTop - kap.clientHeight * 0.3), behavior: 'smooth' });
   }
 
-  ozet(ulke, { veri, ciftler, olaylar, ulkeler }) {
-    $('ozet').hidden = false;
-    $('ozet-ad').textContent = ulke.ad;
-    const radarVar = !!veri?.radar.ciftler;
-    $('ozet-not').textContent = !ulke.aktif
-      ? 'Bu bölge için kaynaklarda ayrı veri yok.'
-      : radarVar ? 'Dünyadaki uygulama saldırıları içindeki pay, son 24 saat' : 'Saldırı oranları şu an yok; nedeni yukarıda yazıyor.';
-    $('ozet-oran').hidden = !radarVar || !ulke.aktif;
-    $('ozet-hedef').textContent = oran(veri?.radar.hedef?.[ulke.kod]);
-    $('ozet-kaynak').textContent = oran(veri?.radar.kaynak?.[ulke.kod]);
-
-    const yonler = (bolum, liste, uc) => {
-      const ilk = liste.sort((a, b) => b.pay - a.pay).slice(0, 3);
-      $(bolum).hidden = !ilk.length;
-      $(bolum).querySelector('ol').replaceChildren(...ilk.map((c) => {
-        const li = el('li', 'pay');
-        li.append(el('span', null, c[uc] === ulke ? 'Kendi içinden' : c[uc].ad), el('span', 'deger', oran(c.pay)));
-        return li;
-      }));
-    };
-    yonler('ozet-nereden', ciftler.filter((c) => c.hedef === ulke), 'kaynak');
-    yonler('ozet-nereye', ciftler.filter((c) => c.kaynak === ulke && c.hedef !== ulke), 'hedef');
-
-    const kendi = olaylar.filter((o) => o.ulke && o.ulke === ulke.kod);
-    $('ozet-fidye').hidden = !ulke.aktif;
-    $('ozet-son').replaceChildren(...(kendi.length
-      ? kendi.slice(0, 3).map((o) => {
-        const li = el('li', 'olay');
-        li.append(el('time', null, tarih(o.zaman)), el('span', null, [sektorAdi(o.sektor), o.grup].filter(Boolean).join(', ')));
-        return li;
-      })
-      : [el('li', 'yok', `Son ${sayi.format(olaylar.length)} duyuruda yok`)]));
+  // Ana ekrandaki Türkiye köşesi
+  turkiye({ veri, ulkeler, gun: haberler = [], saldiri }) {
+    const sayilar = [
+      ['Hedef payı', oran(veri?.radar.hedef?.TR)],
+      ['Kaynak payı', oran(veri?.radar.kaynak?.TR)],
+      ['Zararlı adres', saldiri?.usomAdres == null ? 'Veri yok' : sayi.format(saldiri.usomAdres)],
+    ];
+    bilgiDoldur('turkiye-sayi', sayilar);
+    $('turkiye-nereden').textContent = saldiri?.gelen?.length
+      ? `Son 24 saatte en çok ${saldiri.gelen.map(([k, v]) => `${k === 'T1' ? 'Tor ağı' : this.ulkeAdi(k, ulkeler)} (${oran(v)})`).join(', ')} kaynaklı.` : '';
+    const sirali = [...haberler].sort((a, b) => new Date(b.zaman) - new Date(a.zaman));
+    const yerli = sirali.filter((h) => !h.resmi && !h.basindan);
+    const basin = sirali.filter((h) => h.basindan);
+    const secilen = [...yerli.slice(0, 2), ...basin.slice(0, Math.max(0, 2 - yerli.length)), ...sirali.filter((h) => h.resmi).slice(0, 1)];
+    $('turkiye-liste').replaceChildren(...(secilen.length ? secilen.map(haberSatiri) : [el('li', 'yok', veri?.haber?.haberler ? 'Yeni kayıt yok' : 'Haberler alınıyor')]));
   }
 
-  ozetiKapat() { $('ozet').hidden = true; }
+  // gun: ülkenin haberleri · saldiri: ülke dosyası (undefined: alınıyor, null: okunamadı)
+  ozet(ulke, { veri, olaylar, ulkeler, gun: haberler = [], saldiri }) {
+    this.ozetiKapat();
+    $('ozet').hidden = false;
+    $('ozet-ad').textContent = ulke.ad;
+    $('ozet-not').textContent = ulke.aktif ? 'Son 24 saat' : 'Bu bölge için kaynaklarda ayrı veri yok.';
+    $('ozet-govde').hidden = !ulke.aktif;
+    if (!ulke.aktif) return;
+
+    const listele = (l) => (l ?? []).map(([k, v]) => `${k === 'T1' ? 'Tor ağı' : k.length === 2 ? this.ulkeAdi(k, ulkeler) : k.replaceAll('_', ' ')}\u00A0${oran(v)}`).join(', ');
+    const pay = (l) => (l?.[ulke.kod] == null ? null : oran(l[ulke.kod]));
+    const satirlar = [
+      ['Dünyadaki payı', [['hedef', pay(veri?.radar.hedef)], ['kaynak', pay(veri?.radar.kaynak)]].filter(([, v]) => v).map(([a, v]) => `${a} olarak ${v}`).join(', ')],
+      ['Nereden geliyor', listele(saldiri?.gelen)],
+      ['Nereye gidiyor', listele(saldiri?.giden)],
+      ['Ağ saldırısı yöntemi', listele(saldiri?.yontem?.filter(([, v]) => v >= 1))],
+    ];
+    bilgiDoldur('ozet-saldiri', satirlar);
+    $('ozet-saldiri-bos').textContent = saldiri === undefined ? 'Ayrıntılar alınıyor'
+      : saldiri === null ? 'Saldırı ayrıntıları şu an okunamıyor'
+        : satirlar.some(([, v]) => v) ? '' : 'Son 24 saatte kayıt yok';
+
+    const habersel = (h) => ({ zaman: h.zaman, basindan: h.basindan, satir: () => haberSatiri(h) });
+    const fidye = olaylar.filter((o) => o.ulke === ulke.kod);
+    this.bolum('ozet-olay', [
+      ...fidye.map((o) => ({ zaman: o.zaman, satir: () => this.olaySatiri(o) })),
+      ...haberler.filter((h) => h.tur === 'olay').map(habersel),
+    ], saldiri?.usomAdres && this.usomSatiri(saldiri.usomAdres));
+    this.bolum('ozet-guvenlik', haberler.filter((h) => h.tur === 'guvenlik').map(habersel));
+  }
+
+  // Son 24 saatin kayıtları; hiç yoksa en son kayıt, tarihiyle birlikte.
+  bolum(id, kayitlar, ek) {
+    kayitlar.sort((a, b) => new Date(b.zaman) - new Date(a.zaman));
+    const bugun = kayitlar.filter((k) => sonGun(k.zaman) && !k.basindan);
+    const basindan = kayitlar.filter((k) => sonGun(k.zaman) && k.basindan);
+    const satirlar = bugun.slice(0, OZET_SINIRI).map((k) => k.satir());
+    if (bugun.length > OZET_SINIRI) satirlar.push(el('li', 'yok', `ve ${sayi.format(bugun.length - OZET_SINIRI)} kayıt daha`));
+    if (ek) satirlar.unshift(ek);
+    if (basindan.length) {
+      satirlar.push(el('li', 'ara', 'Ülke basınından, konusu başka ülke olabilir'), ...basindan.slice(0, BASIN_SINIRI).map((k) => k.satir()));
+    }
+    if (!satirlar.length) {
+      satirlar.push(el('li', 'yok', kayitlar.length ? 'Son 24 saatte kayıt yok. En son:' : 'Son 24 saatte kayıt yok'));
+      if (kayitlar.length) satirlar.push(kayitlar[0].satir());
+    }
+    $(id).replaceChildren(...satirlar);
+  }
+
+  olaySatiri(o) {
+    const li = el('li');
+    const kutu = el('button', 'haber');
+    kutu.type = 'button';
+    const sektor = sektorAdi(o.sektor);
+    kutu.append(el('span', 'baslik-metni', `Fidye yazılımı duyurusu: ${sektor}`), el('span', 'tur', [o.grup, once(o.zaman)].filter(Boolean).join(', ')));
+    kutu.addEventListener('click', (e) => this.olaySec(o, e.detail === 0));
+    li.append(kutu);
+    return li;
+  }
+
+  usomSatiri(adet) {
+    const li = el('li');
+    const a = el('a', 'haber');
+    a.href = 'https://siberguvenlik.gov.tr/zararli-baglantilar';
+    a.target = '_blank';
+    a.rel = 'noopener noreferrer';
+    a.append(el('span', 'baslik-metni', `${sayi.format(adet)} zararlı adres bildirildi`), el('span', 'tur', 'USOM, son 24 saat'));
+    li.append(a);
+    return li;
+  }
+
+  ozetiKapat() {
+    $('ozet').hidden = true;
+    $('olay').hidden = true;
+    this.sec(null);
+  }
 }

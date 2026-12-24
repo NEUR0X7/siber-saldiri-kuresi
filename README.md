@@ -5,7 +5,13 @@
 ## Ne gösteriyor
 
 - **Yaylar:** Son 24 saatte uygulama katmanı saldırılarının hangi ülkeden hangi ülkeye gittiği. Bir çiftin payı büyüdükçe yayı sıklaşır ve kalınlaşır. Yaylar oranların canlandırmasıdır; her yay tek bir saldırı değildir.
-- **Fidye yazılımı kaydı:** Son 100 duyurunun tarihi, ülkesi, sektörü ve grubu. Kurban adları bilerek gösterilmez.
+- **Fidye yazılımı kaydı:** Son 100 duyuru. Bir duyuruya tıklayınca ülkesi, sektörü, tahmini saldırı tarihi ve saldırıyı üstlenen grubun profili açılır. Kurban adı sayfada yazmaz, kaynaktaki kayda bağlantı verilir.
+- **Türkiye köşesi:** Türkiye'nin saldırılardaki payı, USOM'un bildirdiği zararlı adres sayısı, saldırıların geldiği ülkeler ve son haberler.
+- **Haberler:** Dünya genelini izleyen siber güvenlik yayınlarının son başlıkları. Yabancı başlıklar otomatik olarak Türkçeye çevrilir, özgünü başlığın üzerinde bekleyince görünür.
+- **Ülke özeti:** Bir ülkeye tıklayınca son 24 saati üç bölümde açılır:
+  - *Siber saldırılar:* Ülkeye gelen ve ülkeden çıkan saldırıların payı, kaynağı, hedefi ve yöntemi.
+  - *Siber olaylar:* Fidye yazılımı duyuruları, sızıntı ve saldırı haberleri; Türkiye için USOM'un bildirdiği zararlı adres sayısı.
+  - *Siber güvenlik:* Resmî uyarılar, açıklar ve güvenlik haberleri.
 - **Oranlar:** Saldırıları durduran korumalar ve ağ saldırılarının yöntemleri.
 
 ## Verinin sınırları
@@ -13,12 +19,14 @@
 - Kaynak ülke, saldırıyı gönderen bilgisayarın yeridir. Saldırının arkasındaki kişi başka bir ülkede olabilir.
 - Cloudflare yalnızca kendi ağında gördüğünü ölçer; hedef ülke, müşterinin fatura ülkesine göre belirlenir.
 - Yalnızca en büyük ülke çiftleri gelir, küçük paylar yay olarak görünmez.
+- Haberlerin olay ya da güvenlik diye ayrılması ve ülkelere dağıtılması başlıktaki sözcüklere göre otomatik yapılır, hata payı vardır.
+- Kaynaklar ülkelere eşit dağılmaz; bazı ülkelerde "Son 24 saatte kayıt yok" yazması olay olmadığı anlamına gelmez.
 
 ## Bilgisayarında çalıştırma
 
 Python 3 yeterli, kurulacak paket yok.
 
-1. [Cloudflare'da](https://dash.cloudflare.com/profile/api-tokens) `Account > Radar > Read` izinli bir anahtar oluştur.
+1. [Cloudflare'da](https://dash.cloudflare.com/profile/api-tokens) `Account > Radar > Read` izinli bir anahtar oluştur. Başlıkların Türkçeye çevrilmesi için `Workers AI` (Read ve Edit) ile `Account Settings` (Read) izinlerini de ekle; bunlar olmadan site çalışır, başlıklar özgün dilinde kalır.
 2. Anahtarı proje klasöründe `cloudflare-anahtari.txt` adlı bir dosyaya kaydet. Git bu dosyayı yok sayar.
 3. `python3 sunucu.py` komutunu çalıştır ve http://localhost:5173 adresini aç.
 
@@ -30,6 +38,8 @@ GitHub Actions siteyi yarım saatte bir güncel veriyle yeniden yayınlar. Anaht
 
 - [Cloudflare Radar](https://radar.cloudflare.com), CC BY-NC 4.0
 - [ransomware.live](https://www.ransomware.live), ticari olmayan kullanım
+- Çeviri: Cloudflare Workers AI üzerinde Gemma 4
+- Haber ve resmî uyarı kaynaklarının tam listesi: [kaynaklar.py](kaynaklar.py). Yalnızca başlık, tarih ve bağlantı alınır.
 - Sınırlar: Natural Earth, [world-atlas](https://github.com/topojson/world-atlas) üzerinden
 - [globe.gl](https://github.com/vasturiano/globe.gl), [Three.js](https://threejs.org), Fraunces, Inter; lisansları `vendor/licenses` klasöründe
 

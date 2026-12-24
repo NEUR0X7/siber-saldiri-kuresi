@@ -33,7 +33,7 @@ jobs:
         run: python3 yayin_hazirla.py
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          ONCEKI_VERI: ${{ steps.sayfa.outputs.base_url }}/veri.json
+          YAYINDAKI_SITE: ${{ steps.sayfa.outputs.base_url }}
       - uses: actions/upload-pages-artifact@v5
         with:
           path: _site

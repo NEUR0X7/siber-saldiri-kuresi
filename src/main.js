@@ -4,9 +4,11 @@ import { Yaylar } from './yaylar.js';
 import { Arayuz } from './arayuz.js';
 import { sinirCizgisi, halkalar } from './sinirlar.js';
 import { ulkeBul } from './secim.js';
+import { haberleriAyir } from './haber-ulke.js';
 
 const RENK = { zemin: '#16181A', deniz: '#202428', kara: '#3E444A', sinir: '#6A7077', vurgu: '#E0A458' };
 const $ = (id) => document.getElementById(id);
+const ULKE_TAZE = 15 * 60_000;
 const OLAY_ARALIGI = 4; // saniye; kayıttaki olaylar sırayla kürede gösterilir
 const sakin = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const darEkran = matchMedia('(max-width: 820px)');
@@ -78,8 +80,9 @@ async function baslat() {
   const aktif = ulkeler.filter((u) => u.aktif);
 
   const koddan = new Map(aktif.map((u) => [u.kod, u]));
+  const turkiye = koddan.get('TR');
 
-  const arayuz = new Arayuz({ sakin, ulkeSec: (u, klavyeden) => sec(u, klavyeden) });
+  const arayuz = new Arayuz({ sakin, ulkeSec: (u, klavyeden) => sec(u, klavyeden), olaySec: (o, klavyeden) => sec(koddan.get(o.ulke) ?? null, klavyeden, o) });
   const akis = new YayAkisi();
   let veri = null, ciftler = [], olaylar = [], olaySirasi = 0, olayaKalan = 2;
 
@@ -116,7 +119,7 @@ async function baslat() {
   denetim.autoRotateSpeed = 0.32;
 
   const yaylar = new Yaylar(globe.scene(), RENK.vurgu, sakin);
-  let secili = null, uzerinde = null, durdu = false;
+  let secili = null, acikOlay = null, uzerinde = null, durdu = false;
   const kaydirma = { x: 0, y: 0 };
 
   globe.scene().add(sinirCizgisi(topojson.mesh(topo, topo.objects.countries).coordinates, yon, 100.55, RENK.sinir));
@@ -128,51 +131,87 @@ async function baslat() {
       seciliSinir.material.dispose();
       seciliSinir = null;
     }
-    if (secili) globe.scene().add(seciliSinir = sinirCizgisi(halkalar(secili.geometry), yon, 100.6, RENK.vurgu));
+    // Ülke seçili değilken Türkiye belirgin kalır.
+    globe.scene().add(seciliSinir = sinirCizgisi(halkalar((secili ?? turkiye).geometry), yon, 100.6, RENK.vurgu));
   };
   const donus = () => { denetim.autoRotate = !sakin && !durdu && !secili; };
   // Küre, dar düzende başlık ile kayıt arasına, geniş düzende alt bölümün üstüne oturur.
   let bosluk = { ust: 0, alt: innerHeight };
   const boslukOlc = () => {
+    if (secili || acikOlay) return; // özet açıkken alt bölüm daralıyor; genel görünümün ölçüsü geçerli kalsın
     bosluk = {
       ust: darEkran.matches ? document.querySelector('.baslik').getBoundingClientRect().bottom : 90,
-      alt: document.querySelector(darEkran.matches ? '.kayit' : '.alt').getBoundingClientRect().top,
+      alt: document.querySelector(darEkran.matches ? '.kose' : '.alt').getBoundingClientRect().top,
     };
   };
   const kaydirmaHedefi = () => {
     const orta = (bosluk.ust + bosluk.alt - innerHeight) / 2;
-    if (darEkran.matches) return { x: 0, y: secili ? -innerHeight * 0.2 : orta };
-    return { x: secili ? 0 : -110, y: secili ? -30 : orta };
+    if (darEkran.matches) return { x: 0, y: secili || acikOlay ? -innerHeight * 0.2 : orta };
+    return { x: secili || acikOlay ? 0 : -10, y: secili ? -30 : orta };
   };
   // Kürenin ekrandaki boş alana sığdığı yükseklik.
   const genelYukseklik = () => {
-    const cap = Math.min(innerWidth - (darEkran.matches ? 40 : 520), bosluk.alt - bosluk.ust - (darEkran.matches ? 20 : 10));
+    const cap = Math.min(innerWidth - (darEkran.matches ? 40 : 690), bosluk.alt - bosluk.ust - (darEkran.matches ? 20 : 10));
     const yari = Math.atan(Math.tan(25 * Math.PI / 180) * Math.max(cap, 140) / innerHeight);
     return 1 / Math.sin(yari) - 1;
   };
 
-  const ozetle = () => arayuz.ozet(secili, { veri, ciftler, olaylar, ulkeler: koddan });
+  // Ülkenin saldırı ayrıntıları ancak özeti açılınca istenir.
+  let ulkeHaberleri = new Map();
+  const saldirilar = new Map();
+  const ozetle = () => arayuz.ozet(secili, {
+    veri, olaylar, ulkeler: koddan, gun: ulkeHaberleri.get(secili.kod), saldiri: saldirilar.get(secili.kod)?.veri,
+  });
+  async function saldiriAl(ulke) {
+    if (!ulke.aktif || Date.now() - (saldirilar.get(ulke.kod)?.zaman ?? 0) < ULKE_TAZE) return;
+    let gelen = null;
+    try {
+      const y = await fetch(`ulke/${ulke.kod}.json`, { cache: 'no-cache' });
+      if (y.ok) gelen = await y.json();
+    } catch { /* aşağıda okunamadı sayılır */ }
+    saldirilar.set(ulke.kod, { veri: gelen?.gelen ? gelen : null, zaman: gelen?.gelen ? Date.now() : 0 });
+    if (secili === ulke && !acikOlay) ozetle();
+    if (ulke === turkiye) kosele();
+  }
+  const kosele = () => arayuz.turkiye({ veri, ulkeler: koddan, gun: ulkeHaberleri.get('TR'), saldiri: saldirilar.get('TR')?.veri });
 
-  function sec(ulke, klavyeden = false) {
+  // Ülke özetini ya da (olay verilirse) o olayın ayrıntısını açar. Olayın ülkesi belirsizse küre uzakta kalır.
+  function sec(ulke, klavyeden = false, olay = null) {
     secili = ulke;
+    acikOlay = olay;
     const taban = genelYukseklik();
-    const yukseklik = Math.min(taban, Math.max(taban * (ulke.yaricap < 0.03 ? 0.24 : 0.38), Math.sin(Math.min(ulke.yaricap, 1.5)) * taban * 1.15));
-    globe.pointOfView({ lat: ulke.lat, lng: ulke.lng, altitude: yukseklik }, sakin ? 0 : 1500);
-    ozetle();
-    $('ulke-sec').value = ulke.aktif ? ulke.id : '';
+    if (ulke) {
+      yaklas(ulke, taban);
+      if (olay) vur(ulke, 24, 0.6, 2.6);
+    } else {
+      globe.pointOfView({ altitude: taban }, sakin ? 0 : 1200);
+    }
+    if (olay) arayuz.olay(olay, { veri, olaylar, ulkeler: koddan });
+    else {
+      ozetle();
+      saldiriAl(ulke);
+    }
+    $('ulke-sec').value = ulke?.aktif ? ulke.id : '';
     document.body.classList.add('odakta');
     sinirlar();
     donus();
-    if (klavyeden) $('ozet-ad').focus();
+    if (klavyeden) $(olay ? 'olay-ad' : 'ozet-ad').focus();
+  }
+
+  function yaklas(ulke, taban) {
+    const yukseklik = Math.min(taban, Math.max(taban * (ulke.yaricap < 0.03 ? 0.24 : 0.38), Math.sin(Math.min(ulke.yaricap, 1.5)) * taban * 1.15));
+    globe.pointOfView({ lat: ulke.lat, lng: ulke.lng, altitude: yukseklik }, sakin ? 0 : 1500);
   }
 
   function birak() {
-    if (!secili) return;
-    const odakIceride = $('ozet').contains(document.activeElement);
+    if (!secili && !acikOlay) return;
+    const odakIceride = document.activeElement.closest('.ozet');
     secili = null;
+    acikOlay = null;
     arayuz.ozetiKapat();
     $('ulke-sec').value = '';
     document.body.classList.remove('odakta');
+    boslukOlc();
     globe.pointOfView({ altitude: genelYukseklik() }, sakin ? 0 : 1200);
     sinirlar();
     donus();
@@ -194,6 +233,8 @@ async function baslat() {
   }, true);
   addEventListener('keydown', (e) => { if (e.key === 'Escape') birak(); });
   $('ozet-kapat').addEventListener('click', birak);
+  $('olay-kapat').addEventListener('click', birak);
+  $('turkiye-ac').addEventListener('click', (e) => sec(turkiye, e.detail === 0));
 
   const secici = $('ulke-sec');
   for (const u of [...aktif].sort((a, b) => a.ad.localeCompare(b.ad, 'tr'))) secici.append(new Option(u.ad, u.id));
@@ -220,6 +261,7 @@ async function baslat() {
   globe.pointOfView({ lat: 28, lng: 30, altitude: genelYukseklik() });
   Object.assign(kaydirma, kaydirmaHedefi());
   donus();
+  sinirlar();
   boyutla();
 
   function vur(ulke, boyut, isi, sure) {
@@ -239,7 +281,12 @@ async function baslat() {
     arayuz.durum(veri);
     arayuz.oranlar(veri);
     arayuz.kayit(olaylar, koddan);
-    if (secili) ozetle();
+    arayuz.haberler(veri?.haber);
+    ulkeHaberleri = haberleriAyir(veri?.haber?.haberler ?? [], [...koddan.keys()]);
+    kosele();
+    saldiriAl(turkiye);
+    if (acikOlay) arayuz.sec(acikOlay);
+    else if (secili) ozetle();
     boyutla(); // başlık metni değişince boş alan da değişir
   });
 
@@ -258,7 +305,7 @@ async function baslat() {
       for (const c of yaylar.ilerle(dt)) vur(c.hedef, 6 + c.guc * 7, 0.35 + c.guc * 0.35);
 
       olayaKalan -= dt;
-      if (olayaKalan <= 0 && olaylar.length && !sakin) {
+      if (olayaKalan <= 0 && olaylar.length && !sakin && !acikOlay) {
         olayaKalan = OLAY_ARALIGI;
         const o = olaylar[olaySirasi++ % olaylar.length];
         arayuz.vurgula(o);
@@ -268,7 +315,7 @@ async function baslat() {
     }
     for (const u of ulkeler) {
       if (!durdu) u.isi *= Math.exp(-dt * 1.4);
-      const taban = u === secili ? 0.16 : u === uzerinde ? 0.09 : 0;
+      const taban = u === secili ? 0.16 : u === uzerinde ? 0.09 : u === turkiye ? 0.07 : 0;
       u.malzeme.emissiveIntensity = taban + u.isi * 0.42;
     }
 

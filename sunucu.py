@@ -1,6 +1,6 @@
 """Siber saldırı küresinin yerel sunucusu.
 
-Sayfayı sunar, gerçek veriyi Cloudflare Radar ve ransomware.live'dan alır.
+Sayfayı sunar; gerçek veriyi Cloudflare Radar, ransomware.live ve haber akışlarından alır.
 Cloudflare anahtarı yalnızca burada okunur; tarayıcıya gönderilmez.
 
 Çalıştırmak için:  python3 sunucu.py
@@ -8,36 +8,29 @@ Cloudflare anahtarı yalnızca burada okunur; tarayıcıya gönderilmez.
 import json
 import os
 import re
-import ssl
 import sys
 import threading
 import time
 import urllib.error
 import urllib.parse
-import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+
+import ceviri
+import haberler
+from ag import getir
 
 KOK = Path(__file__).resolve().parent
 KAPI = 5173
 ANAHTAR_DOSYASI = KOK / "cloudflare-anahtari.txt"
 RADAR = "https://api.cloudflare.com/client/v4/radar/attacks/"
 FIDYE = "https://api.ransomware.live/v2/recentvictims"
+GRUPLAR = "https://api.ransomware.live/v2/groups"
 TAZE = 15 * 60       # başarılı yanıt bu kadar saniye saklanır
 YENIDEN_DENE = 60    # hatadan sonra en az bu kadar beklenir
+GRUP_TAZE = 24 * 3600  # grup profilleri seyrek değişir
 SUNULAN = {"index.html", "styles.css", "src", "data", "fonts", "vendor"}
-
-
-def _tls():
-    baglam = ssl.create_default_context()
-    # python.org kurulumunda kök sertifikalar boş gelebiliyor; macOS'in listesini kullan.
-    if not baglam.cert_store_stats()["x509_ca"] and os.path.exists("/etc/ssl/cert.pem"):
-        baglam.load_verify_locations("/etc/ssl/cert.pem")
-    return baglam
-
-
-TLS = _tls()
 
 
 class AnahtarYok(Exception):
@@ -46,20 +39,6 @@ class AnahtarYok(Exception):
 
 class AnahtarGecersiz(Exception):
     pass
-
-
-class _YonlendirmeYok(urllib.request.HTTPRedirectHandler):
-    def redirect_request(self, *a, **k):  # anahtar başka bir adrese taşınmasın
-        return None
-
-
-ACICI = urllib.request.build_opener(_YonlendirmeYok, urllib.request.HTTPSHandler(context=TLS))
-
-
-def getir(adres, basliklar=None):
-    istek = urllib.request.Request(adres, headers={"User-Agent": "local-dashboard/1.0", "Accept": "application/json", **(basliklar or {})})
-    with ACICI.open(istek, timeout=20) as yanit:
-        return json.load(yanit)
 
 
 def anahtar_oku():
@@ -118,14 +97,90 @@ def radar_verisi():
         }
 
 
+def simdi():
+    return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+
+
+def kaynak_sayfasi(adres):
+    return adres if isinstance(adres, str) and adres.startswith("https://www.ransomware.live/") else None
+
+
+class GrupProfilleri:
+    """Duyurularda adı geçen grupların profilleri. Liste büyük olduğu için günde bir okunur."""
+
+    def __init__(self):
+        self.zaman, self.veri = 0, {}
+
+    def yukle(self, zaman, veri):
+        self.zaman, self.veri = zaman, veri
+
+    def al(self, adlar):
+        adlar = {a.lower() for a in adlar}
+        if time.time() - self.zaman > GRUP_TAZE or not adlar <= self.veri.keys():
+            try:
+                hepsi = {(g.get("name") or "").lower(): g for g in getir(GRUPLAR)}
+                yeni = {a: self._ozet(hepsi.get(a, {})) for a in adlar}
+                for a, g in yeni.items():  # tanım değişmediyse eski çevirisi geçerli
+                    eski = self.veri.get(a, {})
+                    if "tr" in eski and eski["aciklama"] == g["aciklama"]:
+                        g["tr"] = eski["tr"]
+                self.yukle(time.time(), yeni)
+            except Exception as e:  # profil olmadan da olaylar gösterilebilir
+                print(f"Grup profilleri okunamadı: {type(e).__name__}: {e}", file=sys.stderr)
+        return {a: self.veri[a] for a in sorted(adlar & self.veri.keys())}
+
+    @staticmethod
+    def _ozet(g):
+        aciklama = " ".join((g.get("description") or "").split())
+        return {
+            "ilk": g.get("added_date") or None,
+            "aciklama": aciklama if len(aciklama) >= 40 else None,
+            "taktikler": sorted({t.get("tactic_id") for t in g.get("ttps") or [] if t.get("tactic_id")}),
+            "adres": kaynak_sayfasi(g.get("url")),
+        }
+
+
+gruplar = GrupProfilleri()
+
+
 def fidye_verisi():
-    # Kurban adı, açıklama ve sızıntı bağlantıları bilerek dışarıda bırakılır.
+    # Kurbanın adı, alan adı, grubun tehdit metni ve sızıntı bağlantısı bilerek dışarıda bırakılır.
     olaylar = [
-        {"zaman": x["discovered"], "ulke": x.get("country") or None, "sektor": x.get("activity") or None, "grup": x.get("group") or None}
+        {
+            "zaman": x["discovered"],
+            "saldiri": x.get("attackdate") or None,
+            "ulke": x.get("country") or None,
+            "sektor": x.get("activity") or None,
+            "grup": x.get("group") or None,
+            "boyut": x.get("data_size") or None,
+            "kayit": kaynak_sayfasi(x.get("url")),
+        }
         for x in getir(FIDYE)
     ]
     olaylar.sort(key=lambda o: o["zaman"], reverse=True)
-    return {"guncelleme": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "olaylar": olaylar}
+    profiller = gruplar.al({o["grup"] for o in olaylar if o["grup"]})
+    return {"guncelleme": simdi(), "olaylar": olaylar, "gruplar": profiller, "gruplarZaman": gruplar.zaman}
+
+
+def ulke_verisi(kod):
+    """Bir ülkeye gelen ve ülkeden çıkan saldırılar, son 24 saat. Yüzdeler ülkenin kendi toplamına göredir."""
+    k = anahtar_oku()
+    ayar = {"location": kod, "limitPerLocation": 10}
+    gelen = radar("layer7/top/attacks", k, (10,), limitDirection="TARGET", **ayar)
+    giden = radar("layer7/top/attacks", k, (10,), limitDirection="ORIGIN", **ayar)
+    yontem = radar("layer3/summary/VECTOR", k, location=kod, direction="TARGET")
+    veri = {
+        "guncelleme": gelen["meta"]["lastUpdated"],
+        "gelen": [[x["originCountryAlpha2"], float(x["value"])] for x in gelen["top_0"][:3]],
+        "giden": [[x["targetCountryAlpha2"], float(x["value"])] for x in giden["top_0"][:3]],
+        "yontem": oranlar(yontem)[:2],
+    }
+    if kod == "TR":
+        try:
+            veri["usomAdres"] = haberler.usom_adres_sayisi()
+        except Exception as e:
+            print(f"USOM sayısı okunamadı: {type(e).__name__}", file=sys.stderr)
+    return veri
 
 
 class Kaynak:
@@ -161,6 +216,28 @@ class Kaynak:
 
 radar_kaynagi = Kaynak("Cloudflare Radar", lambda: radar_verisi())
 fidye_kaynagi = Kaynak("ransomware.live", lambda: fidye_verisi())
+haber_kaynagi = Kaynak("Haberler", lambda: haberler.topla((haber_kaynagi.veri or {}).get("haberler", ())))
+ulke_kaynaklari = {}
+ceviri_kilidi = threading.Lock()
+
+
+def arkada_cevir():
+    """Sayfa beklemesin diye çeviri ayrı iş parçacığında yapılır; bitince sayfanın sonraki isteğinde görünür."""
+    haber = haber_kaynagi.veri
+    if not haber or haber.get("ceviri") or not ceviri_kilidi.acquire(blocking=False):
+        return
+
+    def calis():
+        try:
+            k = anahtar_oku()
+            ceviri.haberleri_cevir(haber, k)
+            ceviri.gruplari_cevir(gruplar.veri, k)
+        except (AnahtarYok, AnahtarGecersiz):
+            pass
+        finally:
+            ceviri_kilidi.release()
+
+    threading.Thread(target=calis, daemon=True).start()
 
 
 def anahtar_izi():
@@ -176,14 +253,28 @@ class Istek(SimpleHTTPRequestHandler):
         super().__init__(*a, directory=str(KOK), **k)
 
     def do_GET(self):
-        if urllib.parse.urlsplit(self.path).path == "/veri.json":
+        yol = urllib.parse.urlsplit(self.path).path
+        if yol == "/veri.json":
             return self._veri()
+        if ulke := re.fullmatch(r"/ulke/([A-Z]{2})\.json", yol):
+            kod = ulke[1]
+            kaynak = ulke_kaynaklari.setdefault(kod, Kaynak(f"{kod} verisi", lambda: ulke_verisi(kod)))
+            return self._json(kaynak.oku(anahtar_izi()))
         super().do_GET()
 
     def _veri(self):
-        with ThreadPoolExecutor(2) as havuz:
-            r, f = havuz.submit(radar_kaynagi.oku, anahtar_izi()), havuz.submit(fidye_kaynagi.oku)
-            govde = json.dumps({"radar": r.result(), "fidye": f.result()}, ensure_ascii=False).encode()
+        with ThreadPoolExecutor(3) as havuz:
+            isler = {
+                "radar": havuz.submit(radar_kaynagi.oku, anahtar_izi()),
+                "fidye": havuz.submit(fidye_kaynagi.oku),
+                "haber": havuz.submit(haber_kaynagi.oku),
+            }
+            veri = {ad: isi.result() for ad, isi in isler.items()}
+        self._json(veri)
+        arkada_cevir()
+
+    def _json(self, veri):
+        govde = json.dumps(veri, ensure_ascii=False).encode()
         self.send_response(200)
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Content-Length", str(len(govde)))
