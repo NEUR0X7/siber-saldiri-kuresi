@@ -7,6 +7,7 @@ import { gunKarti, ulkeKarti } from './kart.js';
 import { sinirCizgisi, halkalar } from './sinirlar.js';
 import { ulkeBul } from './secim.js';
 import { haberleriAyir } from './haber-ulke.js';
+import { gecmisAl, gunMetni, gununYukselisi, ZamanMakinesi } from './zaman.js';
 
 const $ = (id) => document.getElementById(id);
 const ULKE_TAZE = 15 * 60_000;
@@ -115,6 +116,7 @@ async function baslat() {
   denetim.autoRotateSpeed = 0.32;
 
   const yaylar = new Yaylar(globe.scene(), RENK.vurgu, sakin);
+  let gecmis = null, zaman = null;
   let secili = null, acikOlay = null, uzerinde = null, durdu = false;
   const kaydirma = { x: 0, y: 0 };
 
@@ -137,7 +139,7 @@ async function baslat() {
     if (secili || acikOlay) return; // özet açıkken alt bölüm daralıyor; genel görünümün ölçüsü geçerli kalsın
     bosluk = {
       ust: darEkran.matches ? document.querySelector('.baslik').getBoundingClientRect().bottom : 90,
-      alt: document.querySelector(darEkran.matches ? '.kose' : '.alt').getBoundingClientRect().top,
+      alt: document.querySelector(darEkran.matches && !zaman ? '.kose' : '.alt').getBoundingClientRect().top,
     };
   };
   const kaydirmaHedefi = () => {
@@ -182,9 +184,11 @@ async function baslat() {
     } else {
       globe.pointOfView({ altitude: taban }, sakin ? 0 : 1200);
     }
+    zamanKapat();
     if (olay) arayuz.olay(olay, { veri, olaylar, ulkeler: koddan });
     else {
       ozetle();
+      grafikle();
       saldiriAl(ulke);
     }
     $('ulke-sec').value = ulke?.aktif ? ulke.id : '';
@@ -215,6 +219,67 @@ async function baslat() {
     donus();
     if (odakIceride) $('ulke-sec').focus();
   }
+
+  const grafikle = () => {
+    if (secili?.aktif) {
+      arayuz.grafik('ozet-hedef-grafik', 'Hedef payı', gecmis, 'hedef', secili.kod);
+      arayuz.grafik('ozet-kaynak-grafik', 'Kaynak payı', gecmis, 'kaynak', secili.kod);
+    }
+    arayuz.grafik('turkiye-grafik', 'Hedef payı', gecmis, 'hedef', 'TR');
+  };
+  const gecmisYukle = async () => {
+    gecmis ??= await gecmisAl();
+    grafikle();
+    return gecmis;
+  };
+  const ciftle = (liste) => liste.map(([k, h, pay]) => ({ kaynak: koddan.get(k), hedef: koddan.get(h), pay })).filter((c) => c.kaynak && c.hedef && c.pay > 0);
+
+  function gunuGoster(gun, i) {
+    akis.ayarla(ciftle(gun.ciftler));
+    const enCok = Math.max(...Object.values(gun.hedef));
+    for (const u of ulkeler) u.gunluk = Math.sqrt((gun.hedef[u.kod] ?? 0) / enCok) * 0.55;
+    $('zaman-gun').textContent = gunMetni(gun.gun);
+    const ilk = (yon) => Object.entries(gun[yon]).sort((a, b) => b[1] - a[1]).find(([k]) => koddan.has(k));
+    const y = gununYukselisi(gecmis, i, (k) => koddan.has(k));
+    const [h, k] = [ilk('hedef'), ilk('kaynak')];
+    $('zaman-ozet').textContent = y
+      ? `Öne çıkan: ${koddan.get(y.kod).ad}, ${y.yon} payı haftalık ortalamasının ${y.kat.toLocaleString('tr', { maximumFractionDigits: 1 })} katı (${oran(y.pay)})`
+      : `En çok hedef alınan ${koddan.get(h[0]).ad} (${oran(h[1])}), en çok kaynak olan ${koddan.get(k[0]).ad} (${oran(k[1])})`;
+  }
+
+  async function zamanAc() {
+    const dugme = $('zaman-ac');
+    dugme.disabled = true;
+    dugme.textContent = 'Yükleniyor';
+    const gunler = await gecmisYukle();
+    dugme.disabled = false;
+    dugme.textContent = gunler ? 'Son 90 gün' : 'Okunamadı';
+    if (!gunler || zaman) return;
+    birak();
+    zaman = new ZamanMakinesi({ gunler, surgu: $('zaman-surgu'), oynat: $('zaman-oynat'), goster: gunuGoster });
+    document.body.classList.add('gecmiste');
+    $('zaman').hidden = false;
+    $('veri-baslik').textContent = 'Geçmiş veri.';
+    $('veri-metin').textContent = 'Yaylar ve ülkelerin parlaklığı, seçilen günün saldırı oranlarını gösterir.';
+    zaman.git(sakin ? gunler.length - 1 : 0);
+    boyutla(); // çubuğun yüksekliği metin gelince belli olur
+    if (!sakin) zaman.basla();
+    $('zaman-oynat').focus();
+  }
+
+  function zamanKapat() {
+    if (!zaman) return;
+    zaman.dur();
+    zaman = null;
+    for (const u of ulkeler) u.gunluk = 0;
+    document.body.classList.remove('gecmiste');
+    $('zaman').hidden = true;
+    akis.ayarla(ciftler);
+    arayuz.durum(veri);
+    boyutla();
+  }
+  $('zaman-ac').addEventListener('click', zamanAc);
+  $('zaman-kapat').addEventListener('click', () => { zamanKapat(); $('zaman-ac').focus(); });
 
   async function ulkePaylas(ulke) {
     await saldiriAl(ulke); // kart eksik veriyle çizilmesin
@@ -266,7 +331,11 @@ async function baslat() {
     const ulke = nokta && ulkeBul(ulkeler, nokta, yon([nokta.lng, nokta.lat]), 0.02 * globe.pointOfView().altitude);
     if (ulke) sec(ulke); else birak();
   }, true);
-  addEventListener('keydown', (e) => { if (e.key === 'Escape') birak(); });
+  addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape') return;
+    if (zaman) zamanKapat();
+    else birak();
+  });
   $('ozet-kapat').addEventListener('click', birak);
   $('olay-kapat').addEventListener('click', birak);
   $('ozet-paylas').addEventListener('click', () => ulkePaylas(secili));
@@ -308,14 +377,12 @@ async function baslat() {
 
   veriIzle((gelen) => {
     veri = gelen;
-    ciftler = (veri?.radar.ciftler ?? [])
-      .map(([k, h, pay]) => ({ kaynak: koddan.get(k), hedef: koddan.get(h), pay }))
-      .filter((c) => c.kaynak && c.hedef && c.pay > 0);
-    akis.ayarla(ciftler);
+    ciftler = ciftle(veri?.radar.ciftler ?? []);
+    if (!zaman) akis.ayarla(ciftler);
     const oncekiIlk = olaylar[0]?.anahtar;
     olaylar = (veri?.fidye.olaylar ?? []).map((o) => ({ ...o, anahtar: [o.zaman, o.ulke, o.grup].join('|') }));
     if (olaylar[0]?.anahtar !== oncekiIlk) olaySirasi = 0; // yeni duyuru varsa önce o gösterilsin
-    arayuz.durum(veri);
+    if (!zaman) arayuz.durum(veri);
     arayuz.oranlar(veri);
     arayuz.kayit(olaylar, koddan);
     arayuz.haberler(veri?.haber);
@@ -343,7 +410,7 @@ async function baslat() {
       for (const c of yaylar.ilerle(dt)) vur(c.hedef, 6 + c.guc * 7, 0.35 + c.guc * 0.35);
 
       olayaKalan -= dt;
-      if (olayaKalan <= 0 && olaylar.length && !sakin && !acikOlay) {
+      if (olayaKalan <= 0 && olaylar.length && !sakin && !acikOlay && !zaman) {
         olayaKalan = OLAY_ARALIGI;
         const o = olaylar[olaySirasi++ % olaylar.length];
         arayuz.vurgula(o);
@@ -353,8 +420,9 @@ async function baslat() {
     }
     for (const u of ulkeler) {
       if (!durdu) u.isi *= Math.exp(-dt * 1.4);
-      const taban = u === secili ? 0.16 : u === uzerinde ? 0.09 : u === turkiye ? 0.07 : 0;
-      u.malzeme.emissiveIntensity = taban + u.isi * 0.42;
+      const taban = u === secili ? 0.16 : u === uzerinde ? 0.09 : u === turkiye && !zaman ? 0.07 : 0;
+      u.parlak = (u.parlak ?? 0) + ((u.gunluk ?? 0) - (u.parlak ?? 0)) * Math.min(1, dt * 5);
+      u.malzeme.emissiveIntensity = taban + u.parlak + u.isi * (zaman ? 0.12 : 0.42);
     }
 
     yaylar.olcekle((kamera.position.length() / 100 - 1) * (darEkran.matches ? 0.36 : 0.55));
@@ -380,6 +448,7 @@ async function baslat() {
   };
   addEventListener('hashchange', adresten);
   adresten();
+  setTimeout(gecmisYukle, 2500); // ilk görüntüyü bekletmesin
   $('durum').hidden = true;
   document.body.classList.add('hazir');
 }

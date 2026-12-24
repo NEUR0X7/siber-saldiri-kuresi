@@ -20,6 +20,7 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 import ceviri
+import gecmis
 import gunluk
 import haberler
 from ag import getir
@@ -241,6 +242,7 @@ radar_kaynagi = Kaynak("Cloudflare Radar", lambda: radar_verisi())
 fidye_kaynagi = Kaynak("ransomware.live", lambda: fidye_verisi())
 haber_kaynagi = Kaynak("Haberler", lambda: haberler.topla((haber_kaynagi.veri or {}).get("haberler", ())))
 ulke_kaynaklari = {}
+gecmis_kaynagi = Kaynak("Geçmiş", lambda: gecmis.guncelle(gecmis_kaynagi.veri, radar, anahtar_oku()))
 ceviri_kilidi = threading.Lock()
 gunun_ozeti = None
 
@@ -282,6 +284,8 @@ class Istek(SimpleHTTPRequestHandler):
         yol = urllib.parse.urlsplit(self.path).path
         if yol == "/veri.json":
             return self._veri()
+        if yol == "/gecmis.json":
+            return self._json(gecmis_kaynagi.oku(anahtar_izi()))
         if ulke := re.fullmatch(r"/ulke/([A-Z]{2})\.json", yol):
             kod = ulke[1]
             kaynak = ulke_kaynaklari.setdefault(kod, Kaynak(f"{kod} verisi", lambda: ulke_verisi(kod)))

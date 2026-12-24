@@ -1,3 +1,5 @@
+import { cizgi } from './cizgi.js';
+
 const $ = (id) => document.getElementById(id);
 const yuzde = new Intl.NumberFormat('tr-TR', { style: 'percent', maximumSignificantDigits: 2 });
 const sayi = new Intl.NumberFormat('tr-TR');
@@ -339,6 +341,13 @@ export class Arayuz {
       ...haberler.filter((h) => h.tur === 'olay').map(habersel),
     ], saldiri?.usomAdres && this.usomSatiri(saldiri.usomAdres));
     this.bolum('ozet-guvenlik', haberler.filter((h) => h.tur === 'guvenlik').map(habersel));
+  }
+
+  // Geçmiş gelince ya da ülke değişince çizilir.
+  grafik(id, ad, gecmis, yon, kod) {
+    const kap = $(id);
+    if (gecmis) cizgi(kap, { ad, noktalar: gecmis.map((g) => ({ gun: g.gun, deger: g[yon][kod] ?? null })), bicim: oran });
+    else kap.replaceChildren();
   }
 
   // Paylaşım penceresi: önce görseli gösterir, sonra ne yapılacağını kullanıcı seçer.

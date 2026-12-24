@@ -47,13 +47,15 @@ dd, time { font-variant-numeric: tabular-nums; }
 h1 { white-space: nowrap; font-size: clamp(30px, 3vw, 42px); line-height: 1.08; letter-spacing: -0.015em; }
 .baslik p { margin-top: 10px; color: var(--ikincil); }
 .baslik strong { color: var(--vurgu); font-weight: 500; }
-.araclar { display: flex; gap: 8px; margin-top: 16px; }
+.araclar { display: flex; gap: 8px; margin-top: 16px; width: 372px; max-width: 100%; }
+.araclar button { white-space: nowrap; }
+.secici { flex: 0 1 160px; min-width: 0; }
 
 button, select {
   font: inherit; color: var(--metin); background: var(--zemin);
   border: 1px solid var(--cizgi); border-radius: 3px; height: 34px; padding: 0 12px; cursor: pointer;
 }
-select { width: 160px; }
+select { width: 100%; }
 #duraklat { min-width: 92px; }
 button:hover, select:hover { border-color: var(--ikincil); }
 :focus-visible { outline: 2px solid var(--vurgu); outline-offset: 2px; }
@@ -161,6 +163,24 @@ h3 + .bilgi { margin-top: 0; }
 .alt .yok { margin-top: 8px; }
 .odakta .gruplar { display: none; } /* ülke ya da olay açıkken yer özete kalsın */
 .odakta .kaynaklar { margin-top: 0; }
+.gecmiste .gruplar, .gecmiste .kose, .gecmiste .kayit { display: none; }
+.zaman { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: baseline; gap: 6px 24px; }
+.zaman-gun { font: 400 30px/1.2 var(--serif); font-variant-numeric: tabular-nums; min-width: 270px; }
+.zaman-ozet { font-size: 15px; }
+.zaman-cubuk { grid-column: 1 / -1; display: flex; align-items: center; gap: 16px; padding: 4px 0; }
+.zaman-cubuk button { flex: none; min-width: 84px; }
+.zaman-cubuk input { flex: 1; min-width: 0; height: 34px; margin: 0; accent-color: var(--vurgu); cursor: pointer; }
+
+.grafik:empty { display: none; }
+.grafik { margin-top: 10px; }
+.grafik svg { display: block; width: 100%; height: auto; touch-action: pan-y; }
+.cizgi-ad { display: flex; justify-content: space-between; gap: 12px; font-size: 12px; margin-bottom: 4px; }
+.cizgi-ad span { color: var(--ikincil); font-variant-numeric: tabular-nums; }
+.grafik .cizgi { fill: none; stroke: var(--vurgu); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.grafik .isaret { fill: var(--vurgu); stroke: var(--zemin); stroke-width: 2; }
+.grafik .taban, .grafik .imlec { stroke: var(--cizgi); stroke-width: 1; }
+.grafik .imlec { stroke: var(--ikincil); }
+
 .kaynaklar { margin-top: 12px; font-size: 12px; color: var(--ikincil); }
 .kaynaklar a { color: inherit; text-underline-offset: 2px; }
 .kaynaklar a:hover { color: var(--metin); }
@@ -200,9 +220,16 @@ h3 + .bilgi { margin-top: 0; }
   .kose button { height: 36px; }
   .kose-sayi { justify-content: start; gap: 28px; }
   .kose-sayi dd { font-size: 18px; }
-  .kose ol, .kose-nereden, .gruplar { display: none; } /* telefonda yer kürenin; dünya oranları geniş ekranda */
+  .kose ol, .kose-nereden, .kose .grafik, .gruplar { display: none; } /* telefonda yer kürenin; dünya oranları geniş ekranda */
   .alt { padding-top: 10px; }
   .kaynaklar { margin-top: 0; }
+  .araclar { width: auto; }
+  .araclar button { padding: 0 10px; min-width: 0; white-space: nowrap; }
+  .secici { flex: 1 1 100px; }
+  .zaman { grid-template-columns: minmax(0, 1fr); gap: 2px; padding-bottom: 8px; }
+  .zaman-gun { font-size: 24px; min-width: 0; }
+  .zaman-ozet { font-size: 14px; min-height: 3em; }
+  .zaman-cubuk { gap: 10px; }
 
   .ozet {
     position: fixed; inset: auto 0 0; width: auto; max-height: 56%;

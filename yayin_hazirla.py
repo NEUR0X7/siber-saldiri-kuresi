@@ -13,6 +13,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 
 import ceviri
+import gecmis
 import gunluk
 import haberler
 import sunucu
@@ -130,6 +131,7 @@ def main():
     veri["ozet"] = gunluk.guncelle(onceki.get("ozet"), veri["haber"].get("haberler", []), k)
     ceviri.gruplari_cevir(veri["fidye"].get("gruplar", {}), k)
     ulke = ulkeler()
+    gecen = gecmis.guncelle(yayindan("gecmis.json"), sunucu.radar, k)
     shutil.rmtree(CIKTI, ignore_errors=True)
     CIKTI.mkdir()
     for ad in sorted(sunucu.SUNULAN):
@@ -141,7 +143,8 @@ def main():
     (CIKTI / "ulke/hepsi.json").write_text(json.dumps(ulke), encoding="utf-8")
     for kod, u in ulke["ulkeler"].items():
         (CIKTI / f"ulke/{kod}.json").write_text(json.dumps({"durum": "tamam", **u}), encoding="utf-8")
-    print(f"Hazır: radar {veri['radar']['durum']}, fidye {veri['fidye']['durum']}, haber {veri['haber']['durum']}, çeviri {veri['haber'].get('ceviri')}, günün listesi {(veri['ozet'] or {}).get('gun')}")
+    (CIKTI / "gecmis.json").write_text(json.dumps(gecen, separators=(",", ":")), encoding="utf-8")
+    print(f"Hazır: geçmiş {len(gecen['gunler'])} gün, radar {veri['radar']['durum']}, fidye {veri['fidye']['durum']}, haber {veri['haber']['durum']}, çeviri {veri['haber'].get('ceviri')}, günün listesi {(veri['ozet'] or {}).get('gun')}")
 
 
 if __name__ == "__main__":

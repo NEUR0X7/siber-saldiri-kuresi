@@ -31,6 +31,7 @@
         <select id="ulke-sec"><option value="">Ülke seç</option></select>
       </label>
       <button type="button" id="duraklat" aria-pressed="false">Duraklat</button>
+      <button type="button" id="zaman-ac">Son 90 gün</button>
     </div>
   </header>
 
@@ -39,6 +40,7 @@
     <button type="button" id="turkiye-ac">Özeti aç</button>
     <dl class="kose-sayi" id="turkiye-sayi"></dl>
     <p class="kose-nereden" id="turkiye-nereden"></p>
+    <div class="grafik" id="turkiye-grafik"></div>
     <ol id="turkiye-liste"></ol>
   </section>
 
@@ -51,6 +53,8 @@
         <h3>Siber saldırılar</h3>
         <dl class="bilgi" id="ozet-saldiri"></dl>
         <p class="yok" id="ozet-saldiri-bos"></p>
+        <div class="grafik" id="ozet-hedef-grafik"></div>
+        <div class="grafik" id="ozet-kaynak-grafik"></div>
       </section>
       <section><h3>Siber olaylar</h3><ol id="ozet-olay"></ol></section>
       <section><h3>Siber güvenlik</h3><ol id="ozet-guvenlik"></ol></section>
@@ -97,6 +101,15 @@
   </section>
 
   <footer class="alt">
+    <section class="zaman" id="zaman" aria-label="Son 90 gün" hidden>
+      <p class="zaman-gun" id="zaman-gun"></p>
+      <p class="zaman-ozet" id="zaman-ozet"></p>
+      <div class="zaman-cubuk">
+        <button type="button" id="zaman-oynat">Oynat</button>
+        <input type="range" id="zaman-surgu" min="0" step="1" aria-label="Gün">
+        <button type="button" id="zaman-kapat">Bugüne dön</button>
+      </div>
+    </section>
     <div class="gruplar">
       <section><h2>Uygulama saldırılarını durduran</h2><dl id="koruma"></dl><p class="yok">Cloudflare verisi bekleniyor</p></section>
       <section><h2>Ağ saldırılarının yöntemi</h2><dl id="yontem"></dl><p class="yok">Cloudflare verisi bekleniyor</p></section>
