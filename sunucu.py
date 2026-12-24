@@ -34,7 +34,7 @@ GRUPLAR = "https://api.ransomware.live/v2/groups"
 TAZE = 15 * 60       # başarılı yanıt bu kadar saniye saklanır
 YENIDEN_DENE = 60    # hatadan sonra en az bu kadar beklenir
 GRUP_TAZE = 24 * 3600  # grup profilleri seyrek değişir
-SUNULAN = {"index.html", "styles.css", "src", "data", "fonts", "vendor", "gorsel"}
+SUNULAN = {"index.html", "styles.css", "src", "data", "fonts", "vendor", "gorsel", "uygulama.webmanifest"}
 
 
 class AnahtarYok(Exception):
@@ -277,6 +277,8 @@ def anahtar_izi():
 
 
 class Istek(SimpleHTTPRequestHandler):
+    extensions_map = {**SimpleHTTPRequestHandler.extensions_map, ".webmanifest": "application/manifest+json"}
+
     def __init__(self, *a, **k):
         super().__init__(*a, directory=str(KOK), **k)
 
