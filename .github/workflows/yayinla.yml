@@ -4,7 +4,8 @@ on:
   push:
     branches: [main]
   schedule:
-    - cron: "7,37 * * * *" # veriyi yarım saatte bir yenile
+    # GitHub yoğunken zamanlanmış işleri atlayabiliyor. Sık denenir; veri tazeyse iş hemen biter.
+    - cron: "4,14,24,34,44,54 * * * *"
   workflow_dispatch:
 
 permissions:
@@ -29,13 +30,22 @@ jobs:
           persist-credentials: false
       - id: sayfa
         uses: actions/configure-pages@v6
+      - name: Yayındaki veri taze mi
+        id: taze
+        if: github.event_name == 'schedule'
+        run: python3 yayin_hazirla.py --taze-mi >> "$GITHUB_OUTPUT"
+        env:
+          YAYINDAKI_SITE: ${{ steps.sayfa.outputs.base_url }}
       - name: Güncel veriyi al ve siteyi hazırla
+        if: steps.taze.outputs.taze != 'evet'
         run: python3 yayin_hazirla.py
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           YAYINDAKI_SITE: ${{ steps.sayfa.outputs.base_url }}
       - uses: actions/upload-pages-artifact@v5
+        if: steps.taze.outputs.taze != 'evet'
         with:
           path: _site
       - id: yayin
+        if: steps.taze.outputs.taze != 'evet'
         uses: actions/deploy-pages@v5

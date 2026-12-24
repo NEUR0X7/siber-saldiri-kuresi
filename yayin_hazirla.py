@@ -2,6 +2,7 @@
 
 GitHub Actions çalıştırır. Anahtar CLOUDFLARE_API_TOKEN ortam değişkeninden okunur, siteye yazılmaz.
 """
+import calendar
 import html
 import json
 import os
@@ -19,6 +20,7 @@ import sunucu
 CIKTI = sunucu.KOK / "_site"
 ULKE_TAZE = 3 * 3600  # ülke ayrıntıları yaklaşık 700 istek tutuyor; üç saatte bir yenilenir
 ULKE_ARA = 15
+SITE_TAZE = 25 * 60   # zamanlanmış çalışma, yayındaki veri bundan yeniyse bir şey yapmaz
 
 
 def yayindan(yol):
@@ -31,6 +33,14 @@ def yayindan(yol):
     except Exception as e:
         print(f"Yayındaki {yol} okunamadı: {type(e).__name__}", file=sys.stderr)
         return {}
+
+
+def taze_mi():
+    zaman = yayindan("veri.json").get("hazirlandi")
+    if not zaman:
+        return False
+    yas = time.time() - calendar.timegm(time.strptime(zaman, "%Y-%m-%dT%H:%M:%SZ"))
+    return 0 <= yas < SITE_TAZE
 
 
 def ulkeler():
@@ -135,4 +145,7 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    if "--taze-mi" in sys.argv:
+        print("taze=" + ("evet" if taze_mi() else "hayir"))
+    else:
+        main()
