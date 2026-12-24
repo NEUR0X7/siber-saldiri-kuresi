@@ -120,7 +120,11 @@ export class Sinema {
 
   yaz() {
     const liste = this.yazilar();
-    if (!liste.length) return;
+    clearTimeout(this.tekrar);
+    if (!liste.length) { // veri henüz gelmedi
+      this.tekrar = setTimeout(() => { if (this.acik) this.yaz(); }, 800);
+      return;
+    }
     const y = liste[this.sira++ % liste.length];
     this.metin.textContent = y.metin;
     this.alt.textContent = y.alt ?? '';

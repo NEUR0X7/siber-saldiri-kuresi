@@ -22,6 +22,10 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%2316181A'/%3E%3Ccircle cx='16' cy='18' r='9' fill='none' stroke='%23E9E5DC' stroke-width='1.5'/%3E%3Cpath d='M8 15Q16 1 24 15' fill='none' stroke='%23E0A458' stroke-width='2'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="styles.css">
 <script type="importmap">{ "imports": { "three": "./vendor/three.module.js" } }</script>
+<link rel="modulepreload" href="./vendor/three.module.js">
+<link rel="modulepreload" href="./vendor/three.core.js">
+<link rel="modulepreload" href="./src/main.js">
+<link rel="preload" as="script" href="vendor/globe.gl.min.js">
 </head>
 <body>
 <div id="kure" aria-hidden="true"></div>
@@ -159,6 +163,7 @@
 </dialog>
 
 <p class="durum" id="durum" role="status">Küre hazırlanıyor</p>
+<noscript><p class="durum">Küre için tarayıcında JavaScript açık olmalı.</p></noscript>
 <script type="module" src="src/main.js"></script>
 </body>
 </html>

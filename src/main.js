@@ -12,6 +12,7 @@ import { Sinema } from './sinema.js';
 
 const $ = (id) => document.getElementById(id);
 const ULKE_TAZE = 15 * 60_000;
+const GIRIS = 2600; // ms; açılış hareketi
 const OLAY_ARALIGI = 4; // saniye; kayıttaki olaylar sırayla kürede gösterilir
 const sakin = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const darEkran = matchMedia('(max-width: 820px)');
@@ -295,7 +296,12 @@ async function baslat() {
       u.isi = 1;
       globe.pointOfView({ lat: u.lat, lng: u.lng, altitude: genelYukseklik() }, sakin ? 0 : 3500);
     },
-    kapaninca: () => { boyutla(); donus(); $('sinema-ac').focus(); },
+    kapaninca: () => {
+      history.replaceState(null, '', location.pathname + location.search);
+      boyutla();
+      donus();
+      $('sinema-ac').focus();
+    },
   });
   const sinemaAc = () => {
     zamanKapat();
@@ -385,15 +391,24 @@ async function baslat() {
     donus();
   });
 
+  let girisBitis = performance.now() + GIRIS;
   const boyutla = () => {
     globe.width(innerWidth).height(innerHeight);
     boslukOlc();
-    if (!secili) globe.pointOfView({ altitude: genelYukseklik() });
+    if (!secili && performance.now() > girisBitis) globe.pointOfView({ altitude: genelYukseklik() });
   };
   addEventListener('resize', boyutla);
 
   boslukOlc();
-  globe.pointOfView({ lat: 28, lng: 30, altitude: genelYukseklik() });
+  // Açılış: küre uzaktan yaklaşır.
+  if (sakin) girisBitis = 0;
+  else globe.pointOfView({ lat: 6, lng: -40, altitude: genelYukseklik() * 2.1 });
+  const evdenBak = (sure = 0) => globe.pointOfView({ lat: 28, lng: 30, altitude: genelYukseklik() }, sure);
+  let dokunuldu = false;
+  for (const t of ['pointerdown', 'wheel']) kap.addEventListener(t, () => { dokunuldu = true; }, { once: true, passive: true });
+  evdenBak(sakin ? 0 : GIRIS);
+  // Yavaş cihazda hareket yarıda kalmış olabilir; ziyaretçi dokunmadıysa yerine oturt.
+  setTimeout(() => { if (!secili && !dokunuldu && !zaman && !sinema.acik) evdenBak(); }, GIRIS + 100);
   Object.assign(kaydirma, kaydirmaHedefi());
   donus();
   sinirlar();
