@@ -8,6 +8,7 @@
 - **Bugün:** Her sabah yenilenen, günün öne çıkan beş olayı. Olayları yapay zekâ seçer ama metin yazmaz; sayfada haberlerin kendi başlıkları görünür. Altında, saldırı payı haftalık ortalamasından belirgin sapan ülkeler listelenir.
 - **Paylaşım kartları:** Her ülke ve günün listesi için indirilebilir görsel. `/u/TR` gibi bağlantılar doğrudan o ülkeyi açar.
 - **Son 90 gün:** Günlük oranları kaydırıcıyla ya da oynatarak izleten zaman makinesi. Ülkeler o gün hedef alındıkları ölçüde parlar, haftalık ortalamasını aşan ülke öne çıkarılır. Ülke özetinde aynı dönemin eğilim çizgileri vardır.
+- **Sinema modu:** Yazısız, tam ekran küre; altta sırayla günün olayları geçer. İstenirse her varan yay bir nota çalar. `#sinema` bağlantısı doğrudan bu modu açar.
 - **Fidye yazılımı kaydı:** Son 100 duyuru. Bir duyuruya tıklayınca ülkesi, sektörü, tahmini saldırı tarihi ve saldırıyı üstlenen grubun profili açılır. Kurban adı sayfada yazmaz, kaynaktaki kayda bağlantı verilir.
 - **Türkiye köşesi:** Türkiye'nin saldırılardaki payı, USOM'un bildirdiği zararlı adres sayısı, saldırıların geldiği ülkeler ve son haberler.
 - **Haberler:** Dünya genelini izleyen siber güvenlik yayınlarının son başlıkları. Yabancı başlıklar otomatik olarak Türkçeye çevrilir, özgünü başlığın üzerinde bekleyince görünür.

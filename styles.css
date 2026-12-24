@@ -182,6 +182,19 @@ h3 + .bilgi { margin-top: 0; }
 .grafik .imlec { stroke: var(--ikincil); }
 
 .kaynaklar { margin-top: 12px; font-size: 12px; color: var(--ikincil); }
+.alt-satir { display: flex; justify-content: space-between; align-items: end; gap: 16px; }
+.ekran #sinema-ac { flex: none; height: 30px; padding: 0 10px; font-size: 13px; }
+
+.sinema { position: fixed; inset: 0; pointer-events: none; }
+.sinemada .ekran { visibility: hidden; }
+.sinemada .ekran * { pointer-events: none; }
+.sinemada:not(.uyanik) { cursor: none; }
+.sinema-ad { position: absolute; top: var(--kenar); left: var(--kenar); font: 400 20px/1.2 var(--serif); color: var(--ikincil); }
+.sinema-yazi { position: absolute; left: 50%; bottom: clamp(24px, 5vh, 64px); translate: -50%; width: min(900px, calc(100% - 40px)); text-align: center; text-shadow: 0 0 24px var(--zemin), 0 0 8px var(--zemin); }
+.sinema-metin { font: 400 clamp(22px, 2.6vw, 38px)/1.25 var(--serif); text-wrap: balance; }
+.sinema-alt { margin-top: 8px; color: var(--ikincil); }
+.sinema-dugme { position: absolute; top: var(--kenar); right: var(--kenar); display: flex; gap: 8px; pointer-events: auto; opacity: 0; transition: opacity .4s; }
+.uyanik .sinema-dugme { opacity: 1; }
 .kaynaklar a { color: inherit; text-underline-offset: 2px; }
 .kaynaklar a:hover { color: var(--metin); }
 
@@ -223,6 +236,7 @@ h3 + .bilgi { margin-top: 0; }
   .kose ol, .kose-nereden, .kose .grafik, .gruplar { display: none; } /* telefonda yer kürenin; dünya oranları geniş ekranda */
   .alt { padding-top: 10px; }
   .kaynaklar { margin-top: 0; }
+  #haber-an { display: none; }
   .araclar { width: auto; }
   .araclar button { padding: 0 10px; min-width: 0; white-space: nowrap; }
   .secici { flex: 1 1 100px; }

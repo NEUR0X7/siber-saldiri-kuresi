@@ -8,6 +8,7 @@ import { sinirCizgisi, halkalar } from './sinirlar.js';
 import { ulkeBul } from './secim.js';
 import { haberleriAyir } from './haber-ulke.js';
 import { gecmisAl, gunMetni, gununYukselisi, ZamanMakinesi } from './zaman.js';
+import { Sinema } from './sinema.js';
 
 const $ = (id) => document.getElementById(id);
 const ULKE_TAZE = 15 * 60_000;
@@ -116,7 +117,7 @@ async function baslat() {
   denetim.autoRotateSpeed = 0.32;
 
   const yaylar = new Yaylar(globe.scene(), RENK.vurgu, sakin);
-  let gecmis = null, zaman = null;
+  let gecmis = null, zaman = null, sinema = null;
   let secili = null, acikOlay = null, uzerinde = null, durdu = false;
   const kaydirma = { x: 0, y: 0 };
 
@@ -132,7 +133,10 @@ async function baslat() {
     // Ülke seçili değilken Türkiye belirgin kalır.
     globe.scene().add(seciliSinir = sinirCizgisi(halkalar((secili ?? turkiye).geometry), yon, 100.6, RENK.vurgu));
   };
-  const donus = () => { denetim.autoRotate = !sakin && !durdu && !secili; };
+  const donus = () => {
+    denetim.autoRotate = !sakin && !durdu && !secili;
+    denetim.autoRotateSpeed = sinema?.acik ? 0.6 : 0.32;
+  };
   // Küre, dar düzende başlık ile kayıt arasına, geniş düzende alt bölümün üstüne oturur.
   let bosluk = { ust: 0, alt: innerHeight };
   const boslukOlc = () => {
@@ -143,13 +147,14 @@ async function baslat() {
     };
   };
   const kaydirmaHedefi = () => {
+    if (sinema?.acik) return { x: 0, y: -innerHeight * 0.05 };
     const orta = (bosluk.ust + bosluk.alt - innerHeight) / 2;
     if (darEkran.matches) return { x: 0, y: secili || acikOlay ? -innerHeight * 0.2 : orta };
     return { x: secili || acikOlay ? 0 : -10, y: secili ? -30 : orta };
   };
   // Kürenin ekrandaki boş alana sığdığı yükseklik.
   const genelYukseklik = () => {
-    const cap = Math.min(innerWidth - (darEkran.matches ? 40 : 690), bosluk.alt - bosluk.ust - (darEkran.matches ? 20 : 10));
+    const cap = sinema?.acik ? Math.min(innerWidth * 0.94, innerHeight * 0.78) : Math.min(innerWidth - (darEkran.matches ? 40 : 690), bosluk.alt - bosluk.ust - (darEkran.matches ? 20 : 10));
     const yari = Math.atan(Math.tan(25 * Math.PI / 180) * Math.max(cap, 140) / innerHeight);
     return 1 / Math.sin(yari) - 1;
   };
@@ -278,6 +283,28 @@ async function baslat() {
     arayuz.durum(veri);
     boyutla();
   }
+  sinema = new Sinema({
+    kap: $('sinema'),
+    yazilar: () => [
+      ...(veri?.radar.degisim ?? []).filter(([, k]) => koddan.has(k)).map((d) => ({
+        metin: `${koddan.get(d[1]).ad}: ${degisimMetni(d)}`, alt: 'Son 24 saat, önceki 7 günün ortalamasına göre', ulke: koddan.get(d[1]),
+      })),
+      ...(veri?.ozet?.olaylar ?? []).map((o) => ({ metin: o.metin, alt: o.kaynaklar.map((k) => k.ad).join(', ') })),
+    ],
+    git: (u) => {
+      u.isi = 1;
+      globe.pointOfView({ lat: u.lat, lng: u.lng, altitude: genelYukseklik() }, sakin ? 0 : 3500);
+    },
+    kapaninca: () => { boyutla(); donus(); $('sinema-ac').focus(); },
+  });
+  const sinemaAc = () => {
+    zamanKapat();
+    birak();
+    sinema.ac();
+    boyutla();
+    donus();
+  };
+  $('sinema-ac').addEventListener('click', sinemaAc);
   $('zaman-ac').addEventListener('click', zamanAc);
   $('zaman-kapat').addEventListener('click', () => { zamanKapat(); $('zaman-ac').focus(); });
 
@@ -328,12 +355,14 @@ async function baslat() {
     basis = null;
     if (!b || Math.hypot(e.clientX - b.x, e.clientY - b.y) > (e.pointerType === 'mouse' ? 5 : 12)) return;
     const nokta = globe.toGlobeCoords(e.clientX, e.clientY);
+    if (sinema.acik) return;
     const ulke = nokta && ulkeBul(ulkeler, nokta, yon([nokta.lng, nokta.lat]), 0.02 * globe.pointOfView().altitude);
     if (ulke) sec(ulke); else birak();
   }, true);
   addEventListener('keydown', (e) => {
     if (e.key !== 'Escape') return;
-    if (zaman) zamanKapat();
+    if (sinema.acik) sinema.kapat();
+    else if (zaman) zamanKapat();
     else birak();
   });
   $('ozet-kapat').addEventListener('click', birak);
@@ -372,6 +401,7 @@ async function baslat() {
 
   function vur(ulke, boyut, isi, sure) {
     ulke.isi = Math.min(1, ulke.isi + isi);
+    sinema?.vurdu(ulke, isi);
     if (!sakin) yaylar.halka(ulke.yon, boyut, sure);
   }
 
@@ -413,7 +443,7 @@ async function baslat() {
       if (olayaKalan <= 0 && olaylar.length && !sakin && !acikOlay && !zaman) {
         olayaKalan = OLAY_ARALIGI;
         const o = olaylar[olaySirasi++ % olaylar.length];
-        arayuz.vurgula(o);
+        if (!sinema.acik) arayuz.vurgula(o);
         const u = koddan.get(o.ulke);
         if (u) vur(u, 24, 0.6, 2.6);
       }
@@ -443,6 +473,10 @@ async function baslat() {
   requestAnimationFrame(kare);
   // Paylaşılan bağlantı doğrudan ülkeyi açar.
   const adresten = () => {
+    if (location.hash === '#sinema') {
+      sinemaAc();
+      return;
+    }
     const u = koddan.get(location.hash.slice(1).toUpperCase());
     if (u && u !== secili) sec(u);
   };
