@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#16181A">
+<title>Siber saldırı küresi</title>
+<meta name="description" content="Son 24 saatin siber saldırı oranlarını ülkeden ülkeye gösteren üç boyutlu dünya. Veriler Cloudflare Radar ve ransomware.live'dan.">
+<meta property="og:title" content="Siber saldırı küresi">
+<meta property="og:description" content="Son 24 saatin siber saldırı oranları, ülkeden ülkeye.">
+<meta property="og:type" content="website">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%2316181A'/%3E%3Ccircle cx='16' cy='18' r='9' fill='none' stroke='%23E9E5DC' stroke-width='1.5'/%3E%3Cpath d='M8 15Q16 1 24 15' fill='none' stroke='%23E0A458' stroke-width='2'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="styles.css">
+<script type="importmap">{ "imports": { "three": "./vendor/three.module.js" } }</script>
+</head>
+<body>
+<div id="kure" aria-hidden="true"></div>
+
+<div class="ekran">
+  <header class="baslik">
+    <h1>Siber saldırı küresi</h1>
+    <p role="status"><strong id="veri-baslik">Veri alınıyor.</strong> <span id="veri-metin"></span></p>
+    <div class="araclar">
+      <label class="secici">
+        <span class="gizli">Ülke seç</span>
+        <select id="ulke-sec"><option value="">Ülke seç</option></select>
+      </label>
+      <button type="button" id="duraklat" aria-pressed="false">Duraklat</button>
+    </div>
+  </header>
+
+  <aside class="ozet" id="ozet" aria-labelledby="ozet-ad" hidden>
+    <button type="button" class="kapat" id="ozet-kapat">Genel görünüm</button>
+    <h2 id="ozet-ad" tabindex="-1"></h2>
+    <p class="not" id="ozet-not"></p>
+    <dl class="ikili" id="ozet-oran">
+      <div><dt>Hedef olarak</dt><dd id="ozet-hedef"></dd></div>
+      <div><dt>Kaynak olarak</dt><dd id="ozet-kaynak"></dd></div>
+    </dl>
+    <section id="ozet-nereden"><h3>En çok nereden</h3><ol></ol></section>
+    <section id="ozet-nereye"><h3>En çok nereye</h3><ol></ol></section>
+    <section id="ozet-fidye"><h3>Fidye yazılımı duyuruları</h3><ol id="ozet-son"></ol></section>
+  </aside>
+
+  <section class="kayit" aria-labelledby="kayit-baslik">
+    <h2 id="kayit-baslik">Fidye yazılımı kaydı</h2>
+    <div class="akis"><ol id="akis"></ol><p class="yok" id="akis-bos" hidden>Kayıt şu an okunamıyor</p></div>
+  </section>
+
+  <footer class="alt">
+    <div class="gruplar">
+      <section><h2>Uygulama saldırılarını durduran</h2><dl id="koruma"></dl><p class="yok">Cloudflare verisi bekleniyor</p></section>
+      <section><h2>Ağ saldırılarının yöntemi</h2><dl id="yontem"></dl><p class="yok">Cloudflare verisi bekleniyor</p></section>
+      <section><h2>Fidye yazılımı duyuruları</h2><dl id="fidye"></dl><p class="yok">Kayıt bekleniyor</p></section>
+    </div>
+    <p class="kaynaklar">Kaynaklar:
+      <a href="https://radar.cloudflare.com/security" target="_blank" rel="noopener">Cloudflare Radar</a>
+      (<a href="https://creativecommons.org/licenses/by-nc/4.0/deed.tr" target="_blank" rel="noopener">CC BY-NC 4.0</a>)<span id="radar-an"></span>;
+      <a href="https://www.ransomware.live" target="_blank" rel="noopener">ransomware.live</a><span id="fidye-an"></span></p>
+  </footer>
+</div>
+
+<p class="durum" id="durum" role="status">Küre hazırlanıyor</p>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>

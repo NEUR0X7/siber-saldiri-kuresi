@@ -1,0 +1,6 @@
+cloudflare-anahtari.txt
+.env
+_site/
+__pycache__/
+.claude/
+.DS_Store

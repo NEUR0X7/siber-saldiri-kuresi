@@ -1,0 +1,41 @@
+name: Siteyi yayınla
+
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "7,37 * * * *" # veriyi yarım saatte bir yenile
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  yayinla:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: github-pages
+      url: ${{ steps.yayin.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - id: sayfa
+        uses: actions/configure-pages@v6
+      - name: Güncel veriyi al ve siteyi hazırla
+        run: python3 yayin_hazirla.py
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          ONCEKI_VERI: ${{ steps.sayfa.outputs.base_url }}/veri.json
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: _site
+      - id: yayin
+        uses: actions/deploy-pages@v5
