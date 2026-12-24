@@ -2,14 +2,17 @@
 
 GitHub Actions çalıştırır. Anahtar CLOUDFLARE_API_TOKEN ortam değişkeninden okunur, siteye yazılmaz.
 """
+import html
 import json
 import os
+import re
 import shutil
 import sys
 import time
 from concurrent.futures import ThreadPoolExecutor
 
 import ceviri
+import gunluk
 import haberler
 import sunucu
 
@@ -57,6 +60,38 @@ def ulkeler():
     return {"zaman": time.time() if hata < len(kodlar) / 4 else onceki.get("zaman", 0), "ulkeler": yeni}
 
 
+def yuzde(v):
+    return f"%{v:.2f}".rstrip("0").rstrip(".").replace(".", ",")
+
+
+def paylasim_sayfalari(radar):
+    """Her ülke için küçük bir sayfa: sosyal medya önizlemesi ülkenin adını gösterir, ziyaretçi küreye geçer."""
+    site = re.search(r'rel="canonical" href="([^"]+)"', (sunucu.KOK / "index.html").read_text(encoding="utf-8"))[1]
+    (CIKTI / "u").mkdir()
+    for u in json.loads((sunucu.KOK / "data/ulkeler.json").read_text(encoding="utf-8")).values():
+        if not u["aktif"]:
+            continue
+        kod, ad = u["kod"], html.escape(u["ad"])
+        paylar = [f"{b} payı {yuzde(radar[a][kod])}" for a, b in (("hedef", "hedef"), ("kaynak", "kaynak")) if kod in radar.get(a, {})]
+        aciklama = "Dünyadaki siber saldırılarda " + ", ".join(paylar) + "." if paylar else "Son 24 saatin siber saldırıları, olayları ve güvenlik haberleri."
+        (CIKTI / f"u/{kod}.html").write_text(f"""<!DOCTYPE html>
+<html lang="tr">
+<meta charset="utf-8">
+<title>{ad}, son 24 saat | Siber saldırı küresi</title>
+<meta name="description" content="{aciklama}">
+<meta property="og:title" content="{ad}: son 24 saatin siber özeti">
+<meta property="og:description" content="{aciklama}">
+<meta property="og:image" content="{site}gorsel/onizleme.jpg">
+<meta property="og:url" content="{site}u/{kod}">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="robots" content="noindex">
+<meta http-equiv="refresh" content="0; url=../#{kod}">
+<a href="../#{kod}">{ad} özetini aç</a>
+</html>
+""", encoding="utf-8")
+
+
 def oku(ad, al, onceki):
     try:
         return {"durum": "tamam", **al()}
@@ -77,11 +112,12 @@ def main():
         "hazirlandi": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
         "radar": oku("Cloudflare Radar", sunucu.radar_verisi, onceki.get("radar", {})),
         "fidye": oku("ransomware.live", sunucu.fidye_verisi, eski_fidye),
-        "haber": oku("Haberler", lambda: haberler.topla(onceki.get("haber", {}).get("haberler", ())), onceki.get("haber", {})),
+        "haber": oku("Haberler", lambda: haberler.topla(ceviri.eskiyi_ayikla(onceki.get("haber", {}))), onceki.get("haber", {})),
     }
     k = sunucu.anahtar_oku()
     if veri["haber"]["durum"] == "tamam":
         ceviri.haberleri_cevir(veri["haber"], k)
+    veri["ozet"] = gunluk.guncelle(onceki.get("ozet"), veri["haber"].get("haberler", []), k)
     ceviri.gruplari_cevir(veri["fidye"].get("gruplar", {}), k)
     ulke = ulkeler()
     shutil.rmtree(CIKTI, ignore_errors=True)
@@ -90,11 +126,12 @@ def main():
         kaynak = sunucu.KOK / ad
         (shutil.copytree if kaynak.is_dir() else shutil.copy2)(kaynak, CIKTI / ad)
     (CIKTI / "veri.json").write_text(json.dumps(veri, ensure_ascii=False), encoding="utf-8")
+    paylasim_sayfalari(veri["radar"])
     (CIKTI / "ulke").mkdir()
     (CIKTI / "ulke/hepsi.json").write_text(json.dumps(ulke), encoding="utf-8")
     for kod, u in ulke["ulkeler"].items():
         (CIKTI / f"ulke/{kod}.json").write_text(json.dumps({"durum": "tamam", **u}), encoding="utf-8")
-    print(f"Hazır: radar {veri['radar']['durum']}, fidye {veri['fidye']['durum']}, haber {veri['haber']['durum']}, çeviri {veri['haber'].get('ceviri')}")
+    print(f"Hazır: radar {veri['radar']['durum']}, fidye {veri['fidye']['durum']}, haber {veri['haber']['durum']}, çeviri {veri['haber'].get('ceviri')}, günün listesi {(veri['ozet'] or {}).get('gun')}")
 
 
 if __name__ == "__main__":

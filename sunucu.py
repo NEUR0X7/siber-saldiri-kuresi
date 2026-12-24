@@ -6,6 +6,7 @@ Cloudflare anahtarı yalnızca burada okunur; tarayıcıya gönderilmez.
 Çalıştırmak için:  python3 sunucu.py
 """
 import json
+import math
 import os
 import re
 import sys
@@ -14,10 +15,12 @@ import time
 import urllib.error
 import urllib.parse
 from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timedelta, timezone
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 import ceviri
+import gunluk
 import haberler
 from ag import getir
 
@@ -30,7 +33,7 @@ GRUPLAR = "https://api.ransomware.live/v2/groups"
 TAZE = 15 * 60       # başarılı yanıt bu kadar saniye saklanır
 YENIDEN_DENE = 60    # hatadan sonra en az bu kadar beklenir
 GRUP_TAZE = 24 * 3600  # grup profilleri seyrek değişir
-SUNULAN = {"index.html", "styles.css", "src", "data", "fonts", "vendor"}
+SUNULAN = {"index.html", "styles.css", "src", "data", "fonts", "vendor", "gorsel"}
 
 
 class AnahtarYok(Exception):
@@ -58,7 +61,7 @@ def anahtar_oku():
 def radar(yol, anahtar, sinirlar=(None,), **parametre):
     """Radar'dan bir uç noktayı okur. Belgede üst sınır yazmadığı için limit reddedilirse küçüğünü dener."""
     for i, sinir in enumerate(sinirlar):
-        p = {"dateRange": "1d", "format": "json", **parametre, **({"limit": sinir} if sinir else {})}
+        p = {**({} if "dateStart" in parametre else {"dateRange": "1d"}), "format": "json", **parametre, **({"limit": sinir} if sinir else {})}
         try:
             yanit = getir(RADAR + yol + "?" + urllib.parse.urlencode(p), {"Authorization": "Bearer " + anahtar})
             return yanit["result"]
@@ -78,20 +81,40 @@ def oranlar(sonuc):
     return sorted(([a, d] for a, d in cift if d > 0 and a.lower() != "other"), key=lambda x: -x[1])[:5]
 
 
+def degisimler(bugun, hafta):
+    """Payı, önceki 7 günün ortalamasından belirgin sapan ülkeler: [yön, ülke, ortalama, şimdi]"""
+    adaylar = []
+    for yon in ("hedef", "kaynak"):
+        for kod in bugun[yon].keys() & hafta[yon].keys():
+            simdi, once = bugun[yon][kod], hafta[yon][kod]
+            if max(simdi, once) >= 0.5 and once > 0 and simdi > 0 and not 2 / 3 < simdi / once < 1.5:
+                adaylar.append((abs(math.log(simdi / once)) * math.sqrt(max(simdi, once)), [yon, kod, once, simdi]))
+    sirali = [d for _, d in sorted(adaylar, key=lambda a: -a[0])]
+    return sorted(sirali[:5] + [d for d in sirali[5:] if d[1] == "TR"], key=lambda d: d[1] != "TR")
+
+
 def radar_verisi():
     k = anahtar_oku()
-    with ThreadPoolExecutor(5) as havuz:
+    an = datetime.now(timezone.utc).replace(minute=0, second=0, microsecond=0)
+    hafta = {"dateStart": (an - timedelta(days=8)).strftime("%Y-%m-%dT%H:%M:%SZ"), "dateEnd": (an - timedelta(days=1)).strftime("%Y-%m-%dT%H:%M:%SZ")}
+    with ThreadPoolExecutor(7) as havuz:
+        hafta_kaynak = havuz.submit(radar, "layer7/top/locations/origin", k, (100, 50), **hafta)
+        hafta_hedef = havuz.submit(radar, "layer7/top/locations/target", k, (100, 50), **hafta)
         ciftler = havuz.submit(radar, "layer7/top/attacks", k, (500, 100, 50), limitPerLocation=25)
         kaynak = havuz.submit(radar, "layer7/top/locations/origin", k, (250, 100, 50))
         hedef = havuz.submit(radar, "layer7/top/locations/target", k, (250, 100, 50))
         koruma = havuz.submit(radar, "layer7/summary/MITIGATION_PRODUCT", k)
         yontem = havuz.submit(radar, "layer3/summary/VECTOR", k)
         c = ciftler.result()
+        kod = {"kaynak": "originCountryAlpha2", "hedef": "targetCountryAlpha2"}
+        paylar = lambda yon, isi: {x[kod[yon]]: float(x["value"]) for x in isi.result()["top_0"]}
+        bugun = {"kaynak": paylar("kaynak", kaynak), "hedef": paylar("hedef", hedef)}
+        onceki = {"kaynak": paylar("kaynak", hafta_kaynak), "hedef": paylar("hedef", hafta_hedef)}
         return {
             "guncelleme": c["meta"]["lastUpdated"],
             "ciftler": [[x["originCountryAlpha2"], x["targetCountryAlpha2"], float(x["value"])] for x in c["top_0"]],
-            "kaynak": {x["originCountryAlpha2"]: float(x["value"]) for x in kaynak.result()["top_0"]},
-            "hedef": {x["targetCountryAlpha2"]: float(x["value"]) for x in hedef.result()["top_0"]},
+            **bugun,
+            "degisim": degisimler(bugun, onceki),
             "koruma": oranlar(koruma.result()),
             "yontem": oranlar(yontem.result()),
         }
@@ -219,6 +242,7 @@ fidye_kaynagi = Kaynak("ransomware.live", lambda: fidye_verisi())
 haber_kaynagi = Kaynak("Haberler", lambda: haberler.topla((haber_kaynagi.veri or {}).get("haberler", ())))
 ulke_kaynaklari = {}
 ceviri_kilidi = threading.Lock()
+gunun_ozeti = None
 
 
 def arkada_cevir():
@@ -231,6 +255,8 @@ def arkada_cevir():
         try:
             k = anahtar_oku()
             ceviri.haberleri_cevir(haber, k)
+            global gunun_ozeti
+            gunun_ozeti = gunluk.guncelle(gunun_ozeti, haber["haberler"], k)
             ceviri.gruplari_cevir(gruplar.veri, k)
         except (AnahtarYok, AnahtarGecersiz):
             pass
@@ -270,7 +296,7 @@ class Istek(SimpleHTTPRequestHandler):
                 "haber": havuz.submit(haber_kaynagi.oku),
             }
             veri = {ad: isi.result() for ad, isi in isler.items()}
-        self._json(veri)
+        self._json({**veri, "ozet": gunun_ozeti})
         arkada_cevir()
 
     def _json(self, veri):

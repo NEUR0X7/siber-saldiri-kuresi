@@ -5,6 +5,8 @@
 ## Ne gösteriyor
 
 - **Yaylar:** Son 24 saatte uygulama katmanı saldırılarının hangi ülkeden hangi ülkeye gittiği. Bir çiftin payı büyüdükçe yayı sıklaşır ve kalınlaşır. Yaylar oranların canlandırmasıdır; her yay tek bir saldırı değildir.
+- **Bugün:** Her sabah yenilenen, günün öne çıkan beş olayı. Olayları yapay zekâ seçer ama metin yazmaz; sayfada haberlerin kendi başlıkları görünür. Altında, saldırı payı haftalık ortalamasından belirgin sapan ülkeler listelenir.
+- **Paylaşım kartları:** Her ülke ve günün listesi için indirilebilir görsel. `/u/TR` gibi bağlantılar doğrudan o ülkeyi açar.
 - **Fidye yazılımı kaydı:** Son 100 duyuru. Bir duyuruya tıklayınca ülkesi, sektörü, tahmini saldırı tarihi ve saldırıyı üstlenen grubun profili açılır. Kurban adı sayfada yazmaz, kaynaktaki kayda bağlantı verilir.
 - **Türkiye köşesi:** Türkiye'nin saldırılardaki payı, USOM'un bildirdiği zararlı adres sayısı, saldırıların geldiği ülkeler ve son haberler.
 - **Haberler:** Dünya genelini izleyen siber güvenlik yayınlarının son başlıkları. Yabancı başlıklar otomatik olarak Türkçeye çevrilir, özgünü başlığın üzerinde bekleyince görünür.
@@ -20,6 +22,7 @@
 - Cloudflare yalnızca kendi ağında gördüğünü ölçer; hedef ülke, müşterinin fatura ülkesine göre belirlenir.
 - Yalnızca en büyük ülke çiftleri gelir, küçük paylar yay olarak görünmez.
 - Haberlerin olay ya da güvenlik diye ayrılması ve ülkelere dağıtılması başlıktaki sözcüklere göre otomatik yapılır, hata payı vardır.
+- Saldırı verisi sayı değil, dünya toplamı içindeki paydır. Bir ülkenin payının artması, saldırı sayısının arttığını tek başına göstermez.
 - Kaynaklar ülkelere eşit dağılmaz; bazı ülkelerde "Son 24 saatte kayıt yok" yazması olay olmadığı anlamına gelmez.
 
 ## Bilgisayarında çalıştırma

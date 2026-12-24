@@ -9,6 +9,11 @@
 <meta property="og:title" content="Siber saldırı küresi">
 <meta property="og:description" content="Son 24 saatin siber saldırı oranları, ülkeden ülkeye.">
 <meta property="og:type" content="website">
+<meta property="og:url" content="https://neur0x7.github.io/siber-saldiri-kuresi/">
+<meta property="og:image" content="https://neur0x7.github.io/siber-saldiri-kuresi/gorsel/onizleme.jpg">
+<meta property="og:locale" content="tr_TR">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="canonical" href="https://neur0x7.github.io/siber-saldiri-kuresi/">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%2316181A'/%3E%3Ccircle cx='16' cy='18' r='9' fill='none' stroke='%23E9E5DC' stroke-width='1.5'/%3E%3Cpath d='M8 15Q16 1 24 15' fill='none' stroke='%23E0A458' stroke-width='2'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="styles.css">
 <script type="importmap">{ "imports": { "three": "./vendor/three.module.js" } }</script>
@@ -38,7 +43,7 @@
   </section>
 
   <aside class="ozet" id="ozet" aria-labelledby="ozet-ad" hidden>
-    <button type="button" class="kapat" id="ozet-kapat">Genel görünüm</button>
+    <div class="ozet-ust"><button type="button" id="ozet-kapat">Genel görünüm</button><button type="button" id="ozet-paylas">Paylaş</button></div>
     <h2 id="ozet-ad" tabindex="-1"></h2>
     <p class="not" id="ozet-not"></p>
     <div id="ozet-govde">
@@ -54,7 +59,7 @@
   </aside>
 
   <aside class="ozet" id="olay" aria-labelledby="olay-ad" hidden>
-    <button type="button" class="kapat" id="olay-kapat">Genel görünüm</button>
+    <div class="ozet-ust"><button type="button" id="olay-kapat">Genel görünüm</button></div>
     <h2 id="olay-ad" tabindex="-1"></h2>
     <p class="not" id="olay-tur"></p>
     <dl class="bilgi" id="olay-bilgi"></dl>
@@ -73,10 +78,21 @@
 
   <section class="kayit" aria-label="Kayıt ve haberler">
     <div class="sekmeler" role="tablist" aria-label="Kayıt ve haberler">
-      <button type="button" role="tab" id="sekme-kayit" aria-controls="bolum-kayit" aria-selected="true">Fidye yazılımı</button>
+      <button type="button" role="tab" id="sekme-bugun" aria-controls="bolum-bugun" aria-selected="true">Bugün</button>
+      <button type="button" role="tab" id="sekme-kayit" aria-controls="bolum-kayit" aria-selected="false" tabindex="-1">Fidye yazılımı</button>
       <button type="button" role="tab" id="sekme-haber" aria-controls="bolum-haber" aria-selected="false" tabindex="-1">Haberler</button>
     </div>
-    <div class="akis" id="bolum-kayit" role="tabpanel" aria-labelledby="sekme-kayit"><ol id="akis"></ol><p class="yok" id="akis-bos" hidden>Kayıt şu an okunamıyor</p></div>
+    <div class="akis bugun" id="bolum-bugun" role="tabpanel" aria-labelledby="sekme-bugun">
+      <div class="bugun-ust"><h2 id="bugun-tarih">Öne çıkanlar</h2><button type="button" id="bugun-paylas" hidden>Paylaş</button></div>
+      <ol id="bugun-ozet"></ol>
+      <p class="yok" id="bugun-not">Günün listesi hazırlanıyor</p>
+      <section id="bugun-degisim" hidden>
+        <h3>Olağandışı hareketler</h3>
+        <p class="yok">Son 24 saatteki pay, önceki 7 günün ortalamasına göre</p>
+        <ol id="bugun-hareket"></ol>
+      </section>
+    </div>
+    <div class="akis" id="bolum-kayit" role="tabpanel" aria-labelledby="sekme-kayit" hidden><ol id="akis"></ol><p class="yok" id="akis-bos" hidden>Kayıt şu an okunamıyor</p></div>
     <div class="akis" id="bolum-haber" role="tabpanel" aria-labelledby="sekme-haber" hidden><ol id="haberler"></ol><p class="yok" id="haber-bos">Haberler alınıyor</p><p class="yok ceviri-notu"></p></div>
   </section>
 
@@ -92,6 +108,17 @@
       <a href="https://www.ransomware.live" target="_blank" rel="noopener">ransomware.live</a><span id="fidye-an"></span><span id="haber-an"></span></p>
   </footer>
 </div>
+
+<dialog id="paylas" aria-labelledby="paylas-ad">
+  <h2 id="paylas-ad">Kartı paylaş</h2>
+  <img id="paylas-gorsel" alt="">
+  <div class="paylas-dugme">
+    <button type="button" id="paylas-gonder" hidden>Gönder</button>
+    <button type="button" id="paylas-indir">Görseli indir</button>
+    <button type="button" id="paylas-kopyala">Bağlantıyı kopyala</button>
+    <button type="button" id="paylas-kapat">Kapat</button>
+  </div>
+</dialog>
 
 <p class="durum" id="durum" role="status">Küre hazırlanıyor</p>
 <script type="module" src="src/main.js"></script>

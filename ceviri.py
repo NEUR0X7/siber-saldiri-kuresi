@@ -2,15 +2,18 @@
 
 Her metin yalnızca bir kez çevrilir; çeviri haberin yanında saklanır ve sonraki yenilemelere taşınır.
 """
+import json
 import re
 import sys
 import urllib.error
 from concurrent.futures import ThreadPoolExecutor, TimeoutError as SureDoldu, as_completed
+from pathlib import Path
 
 from ag import gonder
 
 API = "https://api.cloudflare.com/client/v4"
 MODEL = "@cf/google/gemma-4-26b-a4b-it"
+SURUM = 2           # yönerge anlamlı biçimde değişince artır; eski çeviriler yenilenir
 PAKET = 20          # bir istekteki metin
 EN_COK = 500        # bir çalışmadaki metin; ücretsiz kota tek seferde bitmesin
 SURE = 200          # bir çalışmanın en uzun süresi (sn); yetişmeyenler sonraki yenilemeye kalır
@@ -29,6 +32,9 @@ YONERGE = """Siber güvenlik haberleri çeviren deneyimli bir Türkçe editörs�
 Yanıtta yalnızca çevirileri, her birini kendi numarasıyla tek satırda yaz:
 1| çeviri
 2| çeviri"""
+
+
+ULKELER = {u["kod"]: u["ad"] for u in json.loads((Path(__file__).parent / "data/ulkeler.json").read_text(encoding="utf-8")).values() if u["kod"]}
 
 
 class CeviriYok(Exception):
@@ -69,15 +75,32 @@ def _gecerli(asil, cevrilen):
     return bool(cevrilen) and len(cevrilen) <= max(240, 3 * len(asil)) and cve(asil) == cve(cevrilen)
 
 
+def sor(yonerge, girdi, anahtar, hesap=None, sicaklik=0.2):
+    yanit = _istek(f"/accounts/{hesap or hesap_bul(anahtar)}/ai/run/{MODEL}", anahtar, {
+        "messages": [{"role": "system", "content": yonerge}, {"role": "user", "content": girdi}],
+        "temperature": sicaklik,
+        "max_completion_tokens": 4000,
+        "chat_template_kwargs": {"enable_thinking": False},  # kaliteyi artırmıyor, yedi kat yavaşlatıyor
+    })
+    return yanit["choices"][0]["message"]["content"] or ""
+
+
+# Yerel basın kendi ülkesinin kurumunu ülke belirtmeden yazar ("Merkez Bankası açıkladı").
+# Türkçeye çevrilince Türkiye'deki kurum sanılmasın diye başına yayının ülkesi eklenir.
+KURUM = re.compile(r"Bakanlı|Bakanı\b|Bankalar Birliği|Merkez Bankası|[Bb]elediye|[Ee]mniyet|\b[Pp]olis|[Hh]ükümet|\b[Mm]eclis|[Pp]arlament|\b[Oo]rdu(?:su|nun)?\b|[Mm]ahkeme|[Ss]avcı|[Cc]umhurbaşkan|[Bb]aşbakan|Posta İdaresi|Vergi İdaresi")
+BASKA_YER = re.compile(r"\b(?:Avrupa|AB\b|Rus|Alman|Fransız|İngiliz|İngiltere|Amerika|Çinli|Japon|Hollanda|İtalyan|İspanyol|Yunan|NATO|BM\b)")
+
+
+def ulkeyi_belirt(ceviri, kod):
+    ulke = ULKELER.get(kod)
+    if not ulke or not KURUM.search(ceviri) or BASKA_YER.search(ceviri) or any(re.search(rf"(?<!\w){re.escape(ad)}", ceviri) for ad in ULKELER.values()):
+        return ceviri
+    return f"{ulke}: {ceviri}"
+
+
 def _paket(metinler, hesap, anahtar):
     girdi = "\n".join(f"{i}| {' '.join(m.split())}" for i, m in enumerate(metinler, 1))
-    yanit = _istek(f"/accounts/{hesap}/ai/run/{MODEL}", anahtar, {
-        "messages": [{"role": "system", "content": YONERGE}, {"role": "user", "content": girdi}],
-        "temperature": 0.2,
-        "max_completion_tokens": 4000,
-        "chat_template_kwargs": {"enable_thinking": False},  # çeviride kaliteyi artırmıyor, yedi kat yavaşlatıyor
-    })
-    icerik = yanit["choices"][0]["message"]["content"] or ""
+    icerik = sor(YONERGE, girdi, anahtar, hesap)
     ceviriler = {}
     for no, metin in re.findall(r"^\s*(\d+)\s*\|\s*(.+?)\s*$", icerik, re.MULTILINE):
         no = int(no)
@@ -127,14 +150,23 @@ def _ekle(kayitlar, alan, anahtar):
     def isle(ceviriler):
         for k in bekleyen:
             if k[alan] in ceviriler:
-                k["tr"] = ceviriler[k[alan]]
+                k["tr"] = ulkeyi_belirt(ceviriler[k[alan]], k.get("ulke"))
 
     return cevir([k[alan] for k in bekleyen], anahtar, isle)
 
 
 def haberleri_cevir(veri, anahtar):
     """veri: haberler.topla() sonucu"""
+    veri["ceviriSurum"] = SURUM
     veri["ceviri"] = _ekle([h for h in veri["haberler"] if h["dil"] != "tr"], "baslik", anahtar)
+
+
+def eskiyi_ayikla(haber):
+    """Önceki yayındaki haberleri verir; çeviriler eski bir yönergeyle yapıldıysa onları atar."""
+    haberler = haber.get("haberler", [])
+    if haber.get("ceviriSurum") == SURUM:
+        return haberler
+    return [{k: v for k, v in h.items() if k != "tr"} for h in haberler]
 
 
 def gruplari_cevir(gruplar, anahtar):

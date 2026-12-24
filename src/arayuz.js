@@ -11,7 +11,17 @@ const BASIN_SINIRI = 4;   // bunlardan sonra ülke basınından satır
 const HABER_SINIRI = 40; // haber sekmesindeki satır
 const yerel = ['localhost', '127.0.0.1'].includes(location.hostname);
 
-const oran = (v) => (v == null ? 'Veri yok' : v < 0.01 ? `<${yuzde.format(0.0001)}` : yuzde.format(v / 100));
+export const oran = (v) => (v == null ? 'Veri yok' : v < 0.01 ? `<${yuzde.format(0.0001)}` : yuzde.format(v / 100));
+const gunAdi = new Intl.DateTimeFormat('tr-TR', { day: 'numeric', month: 'long', weekday: 'long' });
+const kat = new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 1 });
+
+// [yön, ülke, ortalama, şimdi]
+export function degisimMetni([yon, , once, simdi]) {
+  const ad = `${yon} payı`;
+  if (simdi > once) return `${ad} ${kat.format(simdi / once)} katına çıktı`;
+  return `${ad} %${Math.round((1 - simdi / once) * 100)} azaldı`;
+}
+export const uzunTarih = (z) => gun.format(new Date(z));
 const tarih = (z) => gunSaat.format(new Date(z));
 
 const KORUMA = {
@@ -82,7 +92,7 @@ export class Arayuz {
     this.olaySec = olaySec;
     this.satirlar = new Map();
 
-    const sekmeler = [$('sekme-kayit'), $('sekme-haber')];
+    const sekmeler = [$('sekme-bugun'), $('sekme-kayit'), $('sekme-haber')];
     const ac = (secilen) => {
       for (const s of sekmeler) {
         s.setAttribute('aria-selected', s === secilen);
@@ -94,7 +104,8 @@ export class Arayuz {
       s.addEventListener('click', () => ac(s));
       s.addEventListener('keydown', (e) => {
         if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
-        const diger = sekmeler.find((x) => x !== s);
+        const n = sekmeler.length;
+        const diger = sekmeler[(sekmeler.indexOf(s) + (e.key === 'ArrowRight' ? 1 : n - 1)) % n];
         ac(diger);
         diger.focus();
       });
@@ -189,6 +200,39 @@ export class Arayuz {
     $('haber-bos').textContent = haber ? 'Haberler şu an okunamıyor' : 'Haberler alınıyor';
   }
 
+  bugun(veri, ulkeler) {
+    const { ozet, radar } = veri ?? {};
+    $('bugun-tarih').textContent = ozet ? gunAdi.format(new Date(`${ozet.gun}T12:00:00`)) : 'Öne çıkanlar';
+    $('bugun-paylas').hidden = !ozet;
+    $('bugun-not').textContent = ozet ? 'Olayları yapay zekâ seçer, metinler haberlerin kendi başlıklarıdır. Her sabah yenilenir.' : veri ? 'Günün listesi hazırlanıyor' : 'Günün listesi şu an okunamıyor';
+    $('bugun-ozet').replaceChildren(...(ozet?.olaylar ?? []).map((c) => {
+      const li = el('li');
+      const kaynak = el('span', 'tur');
+      c.kaynaklar.forEach((k, i) => {
+        const a = el('a', null, k.ad);
+        a.href = k.adres;
+        a.target = '_blank';
+        a.rel = 'noopener noreferrer';
+        kaynak.append(i ? ', ' : '', a);
+      });
+      li.append(el('p', null, c.metin), kaynak);
+      return li;
+    }));
+
+    const hareketler = (radar?.degisim ?? []).filter(([, kod]) => ulkeler.has(kod));
+    $('bugun-degisim').hidden = !hareketler.length;
+    $('bugun-hareket').replaceChildren(...hareketler.map((d) => {
+      const li = el('li');
+      const kutu = el('button', 'haber');
+      const ulke = ulkeler.get(d[1]);
+      kutu.type = 'button';
+      kutu.append(el('span', 'baslik-metni', `${ulke.ad}: ${degisimMetni(d)}`), el('span', 'tur', `${oran(d[2])} idi, şimdi ${oran(d[3])}`));
+      kutu.addEventListener('click', (e) => this.ulkeSec(ulke, e.detail === 0));
+      li.append(kutu);
+      return li;
+    }));
+  }
+
   olay(olay, { veri, olaylar, ulkeler }) {
     const ulke = ulkeler.get(olay.ulke);
     const profil = veri?.fidye.gruplar?.[olay.grup?.toLowerCase()];
@@ -281,6 +325,8 @@ export class Arayuz {
       ['Nereye gidiyor', listele(saldiri?.giden)],
       ['Ağ saldırısı yöntemi', listele(saldiri?.yontem?.filter(([, v]) => v >= 1))],
     ];
+    const degisim = (veri?.radar.degisim ?? []).filter(([, k]) => k === ulke.kod).map(degisimMetni).join(', ');
+    satirlar.splice(1, 0, ['Haftaya göre', degisim]);
     bilgiDoldur('ozet-saldiri', satirlar);
     $('ozet-saldiri-bos').textContent = saldiri === undefined ? 'Ayrıntılar alınıyor'
       : saldiri === null ? 'Saldırı ayrıntıları şu an okunamıyor'
@@ -293,6 +339,31 @@ export class Arayuz {
       ...haberler.filter((h) => h.tur === 'olay').map(habersel),
     ], saldiri?.usomAdres && this.usomSatiri(saldiri.usomAdres));
     this.bolum('ozet-guvenlik', haberler.filter((h) => h.tur === 'guvenlik').map(habersel));
+  }
+
+  // Paylaşım penceresi: önce görseli gösterir, sonra ne yapılacağını kullanıcı seçer.
+  async paylas({ baslik, metin, adres, dosyaAdi, tuval }) {
+    const veri = await new Promise((r) => tuval.toBlob(r, 'image/png'));
+    const dosya = new File([veri], dosyaAdi, { type: 'image/png' });
+    const gorsel = URL.createObjectURL(veri);
+    const pencere = $('paylas');
+    $('paylas-ad').textContent = baslik;
+    $('paylas-gorsel').src = gorsel;
+    $('paylas-gorsel').alt = metin;
+    $('paylas-kopyala').textContent = 'Bağlantıyı kopyala';
+    const gonderilir = navigator.canShare?.({ files: [dosya] });
+    $('paylas-gonder').hidden = !gonderilir;
+    $('paylas-gonder').onclick = () => navigator.share({ files: [dosya], text: `${metin}\n${adres}` }).catch(() => {}); // vazgeçilirse hata sayılmaz
+    $('paylas-indir').onclick = () => Object.assign(document.createElement('a'), { href: gorsel, download: dosyaAdi }).click();
+    $('paylas-kopyala').onclick = async () => {
+      let sonuc = 'Kopyalandı';
+      try { await navigator.clipboard.writeText(adres); } catch { sonuc = adres; }
+      $('paylas-kopyala').textContent = sonuc;
+    };
+    $('paylas-kapat').onclick = () => pencere.close();
+    pencere.onclick = (e) => { if (e.target === pencere) pencere.close(); };
+    pencere.onclose = () => URL.revokeObjectURL(gorsel);
+    pencere.showModal();
   }
 
   // Son 24 saatin kayıtları; hiç yoksa en son kayıt, tarihiyle birlikte.

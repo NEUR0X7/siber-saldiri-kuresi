@@ -64,6 +64,29 @@ button:hover, select:hover { border-color: var(--ikincil); }
   scrollbar-width: thin; scrollbar-color: var(--cizgi) transparent; mask-image: linear-gradient(#000 calc(100% - 28px), transparent);
 }
 .ozet h2 { font-size: 34px; line-height: 1.1; letter-spacing: -0.01em; margin-top: 16px; }
+.ozet-ust, .bugun-ust { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.bugun-ust { padding: 12px 0 4px; }
+.bugun h2 { font-size: 20px; line-height: 1.2; }
+.bugun h3 { font-size: 17px; margin-top: 18px; }
+.ekran .bugun-ust button { height: 30px; padding: 0 10px; font-size: 13px; }
+#bugun-ozet li { padding: 8px 0; }
+.akis #bugun-ozet { padding-bottom: 4px; }
+.bugun .tur { font-size: 13px; color: var(--ikincil); }
+.bugun .tur a { color: inherit; text-underline-offset: 2px; }
+.bugun .tur a:hover { color: var(--vurgu); }
+.bugun .yok { font-size: 12px; padding-top: 4px; }
+
+#paylas {
+  margin: auto; padding: 20px; width: min(420px, calc(100vw - 32px)); max-height: calc(100dvh - 32px);
+  background: var(--zemin); color: var(--metin); border: 1px solid var(--cizgi); border-radius: 4px;
+}
+#paylas::backdrop { background: rgb(10 11 12 / .75); }
+#paylas h2 { font-size: 22px; }
+#paylas img { display: block; height: min(58dvh, 475px); max-width: 100%; object-fit: contain; margin: 14px auto; border: 1px solid var(--cizgi); }
+.paylas-dugme { display: flex; flex-wrap: wrap; gap: 8px; }
+#paylas-gonder { background: var(--vurgu); border-color: var(--vurgu); color: var(--zemin); font-weight: 500; }
+#paylas-kapat { margin-left: auto; }
+
 .kose {
   grid-area: ozet; align-self: start; width: 280px; max-height: 100%; overflow: hidden; padding: 14px 16px 10px;
   display: grid; grid-template-columns: 1fr auto; align-items: center; row-gap: 10px;
@@ -97,10 +120,10 @@ h3 + .bilgi { margin-top: 0; }
 .ekran .ozet .haber { padding: 5px 0; overflow-wrap: anywhere; }
 
 .kayit { grid-area: kayit; display: flex; flex-direction: column; min-height: 0; }
-.sekmeler { display: flex; gap: 20px; border-bottom: 1px solid var(--cizgi); }
+.sekmeler { display: flex; justify-content: space-between; gap: 12px; border-bottom: 1px solid var(--cizgi); }
 .ekran .sekmeler button {
   height: auto; min-width: 0; padding: 0 0 9px; margin-bottom: -1px; background: none; border: 0; border-bottom: 1px solid transparent; border-radius: 0;
-  font: 400 19px/1.3 var(--serif); color: var(--ikincil);
+  font: 400 18px/1.3 var(--serif); color: var(--ikincil);
 }
 .ekran .sekmeler button:hover { color: var(--metin); }
 .ekran .sekmeler [aria-selected="true"] { color: var(--metin); border-bottom-color: var(--vurgu); }
@@ -170,6 +193,8 @@ h3 + .bilgi { margin-top: 0; }
   button, select { height: 44px; }
   select { font-size: 16px; }
   .ekran .sekmeler button { font-size: 17px; padding: 6px 0; }
+  .sekmeler { justify-content: start; gap: 22px; }
+  .bugun-ust { padding-top: 8px; }
   .kose { grid-area: kose; width: auto; padding: 10px 12px; row-gap: 6px; }
   .kose h2 { font-size: 21px; }
   .kose button { height: 36px; }

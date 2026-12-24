@@ -1,12 +1,13 @@
 import * as THREE from 'three';
 import { veriIzle, YayAkisi } from './veri.js';
 import { Yaylar } from './yaylar.js';
-import { Arayuz } from './arayuz.js';
+import { Arayuz, degisimMetni, oran, uzunTarih } from './arayuz.js';
+import { RENK, site, yon } from './ortak.js';
+import { gunKarti, ulkeKarti } from './kart.js';
 import { sinirCizgisi, halkalar } from './sinirlar.js';
 import { ulkeBul } from './secim.js';
 import { haberleriAyir } from './haber-ulke.js';
 
-const RENK = { zemin: '#16181A', deniz: '#202428', kara: '#3E444A', sinir: '#6A7077', vurgu: '#E0A458' };
 const $ = (id) => document.getElementById(id);
 const ULKE_TAZE = 15 * 60_000;
 const OLAY_ARALIGI = 4; // saniye; kayıttaki olaylar sırayla kürede gösterilir
@@ -26,11 +27,6 @@ const json = async (yol) => {
   return y.json();
 };
 
-// globe.gl ile aynı koordinat düzeni
-function yon([lng, lat]) {
-  const f = (90 - lat) * Math.PI / 180, t = (90 - lng) * Math.PI / 180;
-  return new THREE.Vector3(Math.sin(f) * Math.cos(t), Math.cos(f), Math.sin(f) * Math.sin(t));
-}
 function enlemBoylam(v) {
   return { lat: 90 - Math.acos(v.y) * 180 / Math.PI, lng: ((90 - Math.atan2(v.z, v.x) * 180 / Math.PI + 540) % 360) - 180 };
 }
@@ -195,6 +191,7 @@ async function baslat() {
     document.body.classList.add('odakta');
     sinirlar();
     donus();
+    history.replaceState(null, '', ulke?.aktif && !olay ? `#${ulke.kod}` : location.pathname + location.search);
     if (klavyeden) $(olay ? 'olay-ad' : 'ozet-ad').focus();
   }
 
@@ -208,6 +205,7 @@ async function baslat() {
     const odakIceride = document.activeElement.closest('.ozet');
     secili = null;
     acikOlay = null;
+    history.replaceState(null, '', location.pathname + location.search);
     arayuz.ozetiKapat();
     $('ulke-sec').value = '';
     document.body.classList.remove('odakta');
@@ -216,6 +214,43 @@ async function baslat() {
     sinirlar();
     donus();
     if (odakIceride) $('ulke-sec').focus();
+  }
+
+  async function ulkePaylas(ulke) {
+    await saldiriAl(ulke); // kart eksik veriyle çizilmesin
+    const saldiri = saldirilar.get(ulke.kod)?.veri;
+    const gunluk = (z) => Date.now() - new Date(z) < 24 * 3600_000;
+    const olaySayisi = olaylar.filter((o) => o.ulke === ulke.kod && gunluk(o.zaman)).length
+      + (ulkeHaberleri.get(ulke.kod) ?? []).filter((h) => h.tur === 'olay' && !h.basindan && gunluk(h.zaman)).length;
+    const paylar = [['Hedef payı', veri?.radar.hedef?.[ulke.kod]], ['Kaynak payı', veri?.radar.kaynak?.[ulke.kod]]]
+      .filter(([, v]) => v != null).map(([ad, v]) => [ad, oran(v)]);
+    const sayilar = [...paylar, saldiri?.usomAdres ? ['Zararlı adres (USOM)', String(saldiri.usomAdres)] : ['Siber olay kaydı', String(olaySayisi)]];
+    const satirlar = (veri?.radar.degisim ?? []).filter(([, k]) => k === ulke.kod)
+      .map((d) => `Haftalık ortalamaya göre ${degisimMetni(d)}`);
+    const liste = (l) => l.map(([k, v]) => `${k === 'T1' ? 'Tor ağı' : arayuz.ulkeAdi(k, koddan)} (${oran(v)})`).join(', ');
+    if (saldiri?.gelen.length) satirlar.push(`Saldırılar en çok şuralardan geliyor: ${liste(saldiri.gelen)}`);
+    if (saldiri?.giden.length) satirlar.push(`Buradan çıkanlar en çok şuralara gidiyor: ${liste(saldiri.giden)}`);
+    const tarih = uzunTarih(Date.now());
+    await arayuz.paylas({
+      baslik: `${ulke.ad} kartı`,
+      metin: `${ulke.ad}, son 24 saat: ${sayilar.map(([a, d]) => `${a.toLocaleLowerCase('tr').replace('(usom)', '(USOM)')} ${d}`).join(', ')}`,
+      adres: `${site}u/${ulke.kod}`,
+      dosyaAdi: `siber-saldiri-${ulke.kod}.png`,
+      tuval: await ulkeKarti({ ulke, ulkeler, tarih, sayilar, satirlar }),
+    });
+  }
+
+  async function gunPaylas() {
+    const { gun, olaylar: liste } = veri.ozet;
+    await arayuz.paylas({
+      baslik: 'Günün kartı',
+      metin: `Siber dünyada bugün: ${liste[0].metin}`,
+      adres: site,
+      dosyaAdi: `siber-gundem-${gun}.png`,
+      tuval: await gunKarti({
+        ulkeler, tarih: uzunTarih(`${gun}T12:00:00`), cumleler: liste.map((o) => `${o.metin} (${o.kaynaklar[0].ad})`),
+      }),
+    });
   }
 
   // globe.gl'in tıklaması en küçük fare titremesini sürükleme saydığı için seçim burada yapılır.
@@ -234,6 +269,8 @@ async function baslat() {
   addEventListener('keydown', (e) => { if (e.key === 'Escape') birak(); });
   $('ozet-kapat').addEventListener('click', birak);
   $('olay-kapat').addEventListener('click', birak);
+  $('ozet-paylas').addEventListener('click', () => ulkePaylas(secili));
+  $('bugun-paylas').addEventListener('click', gunPaylas);
   $('turkiye-ac').addEventListener('click', (e) => sec(turkiye, e.detail === 0));
 
   const secici = $('ulke-sec');
@@ -282,6 +319,7 @@ async function baslat() {
     arayuz.oranlar(veri);
     arayuz.kayit(olaylar, koddan);
     arayuz.haberler(veri?.haber);
+    arayuz.bugun(veri, koddan);
     ulkeHaberleri = haberleriAyir(veri?.haber?.haberler ?? [], [...koddan.keys()]);
     kosele();
     saldiriAl(turkiye);
@@ -335,6 +373,13 @@ async function baslat() {
     requestAnimationFrame(kare);
   }
   requestAnimationFrame(kare);
+  // Paylaşılan bağlantı doğrudan ülkeyi açar.
+  const adresten = () => {
+    const u = koddan.get(location.hash.slice(1).toUpperCase());
+    if (u && u !== secili) sec(u);
+  };
+  addEventListener('hashchange', adresten);
+  adresten();
   $('durum').hidden = true;
   document.body.classList.add('hazir');
 }
