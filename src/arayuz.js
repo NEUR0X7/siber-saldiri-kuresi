@@ -1,4 +1,5 @@
 import { cizgi } from './cizgi.js';
+import { ilgililer, sakla, secilenler, URUNLER } from './urunler.js';
 
 const $ = (id) => document.getElementById(id);
 const yuzde = new Intl.NumberFormat('tr-TR', { style: 'percent', maximumSignificantDigits: 2 });
@@ -9,6 +10,7 @@ const gun = new Intl.DateTimeFormat('tr-TR', { day: 'numeric', month: 'long', ye
 const gecen = new Intl.RelativeTimeFormat('tr', { numeric: 'auto' });
 const GUN = 24 * 3600_000;
 const OZET_SINIRI = 6;    // ülke özetinde bölüm başına satır
+const URUN_SINIRI = 4;    // ürün başına uyarı
 const BASIN_SINIRI = 4;   // bunlardan sonra ülke basınından satır
 const HABER_SINIRI = 40; // haber sekmesindeki satır
 const yerel = ['localhost', '127.0.0.1'].includes(location.hostname);
@@ -93,6 +95,21 @@ export class Arayuz {
     this.ulkeSec = ulkeSec;
     this.olaySec = olaySec;
     this.satirlar = new Map();
+
+    this.urunler = secilenler();
+    $('urunler').open = !this.urunler.size;
+    $('urun-sec').append(...URUNLER.map((u) => {
+      const b = el('button', null, u.ad);
+      b.type = 'button';
+      b.setAttribute('aria-pressed', this.urunler.has(u.id));
+      b.addEventListener('click', () => {
+        if (!this.urunler.delete(u.id)) this.urunler.add(u.id);
+        b.setAttribute('aria-pressed', this.urunler.has(u.id));
+        sakla(this.urunler);
+        this.urunUyarilari();
+      });
+      return b;
+    }));
 
     const sekmeler = [$('sekme-bugun'), $('sekme-kayit'), $('sekme-haber')];
     const ac = (secilen) => {
@@ -189,7 +206,29 @@ export class Arayuz {
     $('akis-bos').hidden = olaylar.length > 0;
   }
 
+  // Seçilen ürünler için son 7 günün başlıkları ve kısa bir önlem
+  urunUyarilari() {
+    const secili = URUNLER.filter((u) => this.urunler.has(u.id));
+    const haberler = this.tumHaberler ?? [];
+    const sessiz = [];
+    const bolumler = [];
+    for (const u of secili) {
+      const bulunan = ilgililer(u, haberler);
+      if (!bulunan.length) { sessiz.push(u.ad); continue; }
+      const s = el('section');
+      const liste = el('ol');
+      liste.append(...bulunan.slice(0, URUN_SINIRI).map(haberSatiri));
+      s.append(el('h3', null, u.ad), el('p', 'oneri', u.oneri), liste);
+      bolumler.push(s);
+    }
+    if (sessiz.length && haberler.length) bolumler.push(el('p', 'yok', `Son 7 günde haber çıkmayanlar: ${sessiz.join(', ')}`));
+    $('urun-uyari').replaceChildren(...bolumler);
+    $('haber-ayrac').hidden = !secili.length;
+  }
+
   haberler(haber) {
+    this.tumHaberler = haber?.haberler ?? [];
+    this.urunUyarilari();
     const liste = (haber?.haberler ?? []).filter((h) => !h.ulke); // ülke yayınları ülke özetinde
     $('haberler').replaceChildren(...liste.slice(0, HABER_SINIRI).map(haberSatiri));
     const ceviri = haber?.ceviri;

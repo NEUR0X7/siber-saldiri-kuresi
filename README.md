@@ -12,6 +12,7 @@
 - **Fidye yazılımı kaydı:** Son 100 duyuru. Bir duyuruya tıklayınca ülkesi, sektörü, tahmini saldırı tarihi ve saldırıyı üstlenen grubun profili açılır. Kurban adı sayfada yazmaz, kaynaktaki kayda bağlantı verilir.
 - **Türkiye köşesi:** Türkiye'nin saldırılardaki payı, USOM'un bildirdiği zararlı adres sayısı, saldırıların geldiği ülkeler ve son haberler.
 - **Haberler:** Dünya genelini izleyen siber güvenlik yayınlarının son başlıkları. Yabancı başlıklar otomatik olarak Türkçeye çevrilir, özgünü başlığın üzerinde bekleyince görünür.
+- **Beni ilgilendirenler:** Ziyaretçi kullandığı ürünleri seçer; son 7 günün ilgili haberlerini ve kısa bir önlemi görür. Seçim yalnızca kendi tarayıcısında durur.
 - **Ülke özeti:** Bir ülkeye tıklayınca son 24 saati üç bölümde açılır:
   - *Siber saldırılar:* Ülkeye gelen ve ülkeden çıkan saldırıların payı, kaynağı, hedefi ve yöntemi.
   - *Siber olaylar:* Fidye yazılımı duyuruları, sızıntı ve saldırı haberleri; Türkiye için USOM'un bildirdiği zararlı adres sayısı.

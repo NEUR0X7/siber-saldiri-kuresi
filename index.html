@@ -97,7 +97,15 @@
       </section>
     </div>
     <div class="akis" id="bolum-kayit" role="tabpanel" aria-labelledby="sekme-kayit" hidden><ol id="akis"></ol><p class="yok" id="akis-bos" hidden>Kayıt şu an okunamıyor</p></div>
-    <div class="akis" id="bolum-haber" role="tabpanel" aria-labelledby="sekme-haber" hidden><ol id="haberler"></ol><p class="yok" id="haber-bos">Haberler alınıyor</p><p class="yok ceviri-notu"></p></div>
+    <div class="akis" id="bolum-haber" role="tabpanel" aria-labelledby="sekme-haber" hidden>
+      <details class="urunler" id="urunler">
+        <summary>Beni ilgilendirenler</summary>
+        <p class="yok">Kullandığın ürünleri seç, son 7 günün uyarıları ve ne yapman gerektiği burada çıksın. Seçimin yalnızca bu tarayıcıda durur.</p>
+        <div class="urun-sec" id="urun-sec" role="group" aria-label="Kullandığın ürünler"></div>
+      </details>
+      <div id="urun-uyari" aria-live="polite"></div>
+      <h3 class="haber-ayrac" id="haber-ayrac" hidden>Bütün haberler</h3>
+      <ol id="haberler"></ol><p class="yok" id="haber-bos">Haberler alınıyor</p><p class="yok ceviri-notu"></p></div>
   </section>
 
   <footer class="alt">

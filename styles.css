@@ -78,6 +78,17 @@ button:hover, select:hover { border-color: var(--ikincil); }
 .bugun .tur a:hover { color: var(--vurgu); }
 .bugun .yok { font-size: 12px; padding-top: 4px; }
 
+.urunler { padding: 10px 0; border-bottom: 1px solid var(--cizgi); }
+.urunler summary { font: 400 17px/1.3 var(--serif); cursor: pointer; }
+.urunler summary::marker { color: var(--vurgu); }
+.akis .urunler .yok { font-size: 12px; padding: 6px 0 8px; }
+.urun-sec { display: flex; flex-wrap: wrap; gap: 6px; }
+.ekran .urun-sec button { height: auto; min-height: 30px; padding: 4px 10px; font-size: 13px; }
+.ekran .urun-sec [aria-pressed="true"] { background: var(--vurgu); border-color: var(--vurgu); color: var(--zemin); }
+#urun-uyari h3, .haber-ayrac { font-size: 17px; margin-top: 14px; }
+.akis #urun-uyari ol { padding-bottom: 0; }
+.oneri { font-size: 13px; color: var(--vurgu); margin-top: 2px; }
+
 #paylas {
   margin: auto; padding: 20px; width: min(420px, calc(100vw - 32px)); max-height: calc(100dvh - 32px);
   background: var(--zemin); color: var(--metin); border: 1px solid var(--cizgi); border-radius: 4px;
@@ -225,6 +236,7 @@ h3 + .bilgi { margin-top: 0; }
   .araclar { margin-top: 10px; }
   button, select { height: 44px; }
   select { font-size: 16px; }
+  .ekran .urun-sec button { min-height: 40px; }
   .ekran .sekmeler button { font-size: 17px; padding: 6px 0; }
   .sekmeler { justify-content: start; gap: 22px; }
   .bugun-ust { padding-top: 8px; }
