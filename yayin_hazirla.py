@@ -46,10 +46,13 @@ def taze_mi():
 
 def ulkeler():
     onceki = yayindan("ulke/hepsi.json")
-    if time.time() - onceki.get("zaman", 0) < ULKE_TAZE:
-        return onceki
+    taze = time.time() - onceki.get("zaman", 0) < ULKE_TAZE
     kodlar = sorted(u["kod"] for u in json.loads((sunucu.KOK / "data/ulkeler.json").read_text(encoding="utf-8")).values() if u["aktif"])
     eski, yeni = onceki.get("ulkeler", {}), {}
+    if taze:  # yalnızca geçen sefer okunamayanlar tamamlanır
+        yeni = dict(eski)
+        if all(kod in eski for kod in kodlar):
+            return onceki
 
     def al(kod):
         try:
@@ -57,7 +60,7 @@ def ulkeler():
         except Exception:
             return kod, None
 
-    kalan = kodlar
+    kalan = [kod for kod in kodlar if kod not in yeni]
     for deneme in range(2):  # yoğunlukta birkaç istek geri çevrilebiliyor; kalanlar bir kez daha denenir
         if deneme and kalan:
             time.sleep(ULKE_ARA)
@@ -68,6 +71,8 @@ def ulkeler():
     yeni.update({kod: eski[kod] for kod in kalan if kod in eski})
     print(f"Ülkeler: {len(kodlar) - hata} yenilendi, {hata} okunamadı {' '.join(kalan[:20])}".rstrip())
     # Çoğu okunamadıysa zaman ilerlemesin, bir sonraki çalışmada yeniden denensin.
+    if taze:
+        return {"zaman": onceki["zaman"], "ulkeler": yeni}
     return {"zaman": time.time() if hata < len(kodlar) / 4 else onceki.get("zaman", 0), "ulkeler": yeni}
 
 
