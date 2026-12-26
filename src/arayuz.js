@@ -1,4 +1,5 @@
 import { cizgi } from './cizgi.js';
+import { tekilOlaylar } from './haber-ulke.js';
 import { ilgililer, sakla, secilenler, URUNLER } from './urunler.js';
 
 const $ = (id) => document.getElementById(id);
@@ -63,6 +64,9 @@ function once(z) {
 
 const sonGun = (z) => Date.now() - new Date(z) < GUN;
 
+// Türkiye köşesinde son iki günün olayları genel haberlerden önce gelir.
+const oncelik = (h) => (h.tur === 'olay' && Date.now() - new Date(h.zaman) < 2 * GUN ? 1 : 0);
+
 function haberSatiri(h) {
   const li = el('li');
   const a = el('a', 'haber');
@@ -120,7 +124,11 @@ export class Arayuz {
       }
     };
     for (const s of sekmeler) {
-      s.addEventListener('click', () => ac(s));
+      s.addEventListener('click', () => {
+        ac(s);
+        const kayit = s.closest('.kayit'); // telefonda uzun listenin ortasından geçiliyorsa
+        if (kayit.getBoundingClientRect().top < 0) kayit.scrollIntoView();
+      });
       s.addEventListener('keydown', (e) => {
         if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
         const n = sekmeler.length;
@@ -343,7 +351,7 @@ export class Arayuz {
     $('turkiye-nereden').textContent = saldiri?.gelen?.length
       ? `Son 24 saatte en çok ${saldiri.gelen.map(([k, v]) => `${k === 'T1' ? 'Tor ağı' : this.ulkeAdi(k, ulkeler)} (${oran(v)})`).join(', ')} kaynaklı.` : '';
     const sirali = [...haberler].sort((a, b) => new Date(b.zaman) - new Date(a.zaman));
-    const yerli = sirali.filter((h) => !h.resmi && !h.basindan);
+    const yerli = tekilOlaylar(sirali.filter((h) => !h.resmi && !h.basindan).sort((a, b) => oncelik(b) - oncelik(a)));
     const basin = sirali.filter((h) => h.basindan);
     const secilen = [...yerli.slice(0, 2), ...basin.slice(0, Math.max(0, 2 - yerli.length)), ...sirali.filter((h) => h.resmi).slice(0, 1)];
     $('turkiye-liste').replaceChildren(...(secilen.length ? secilen.map(haberSatiri) : [el('li', 'yok', veri?.haber?.haberler ? 'Yeni kayıt yok' : 'Haberler alınıyor')]));

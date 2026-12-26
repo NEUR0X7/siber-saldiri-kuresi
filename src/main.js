@@ -139,24 +139,25 @@ async function baslat() {
     denetim.autoRotateSpeed = sinema?.acik ? 0.6 : 0.32;
   };
   // Küre, dar düzende başlık ile kayıt arasına, geniş düzende alt bölümün üstüne oturur.
-  let bosluk = { ust: 0, alt: innerHeight };
+  const yukseklik = () => kap.clientHeight;
+  let bosluk = { ust: 0, alt: yukseklik() };
   const boslukOlc = () => {
     if (secili || acikOlay) return; // özet açıkken alt bölüm daralıyor; genel görünümün ölçüsü geçerli kalsın
     bosluk = {
-      ust: darEkran.matches ? document.querySelector('.baslik').getBoundingClientRect().bottom : 90,
-      alt: document.querySelector(darEkran.matches && !zaman ? '.kose' : '.alt').getBoundingClientRect().top,
+      ust: darEkran.matches ? document.querySelector('.baslik').getBoundingClientRect().bottom + scrollY : 90,
+      alt: document.querySelector(darEkran.matches && !zaman ? '.kose' : '.alt').getBoundingClientRect().top + scrollY,
     };
   };
   const kaydirmaHedefi = () => {
-    if (sinema?.acik) return { x: 0, y: -innerHeight * 0.05 };
-    const orta = (bosluk.ust + bosluk.alt - innerHeight) / 2;
-    if (darEkran.matches) return { x: 0, y: secili || acikOlay ? -innerHeight * 0.2 : orta };
+    if (sinema?.acik) return { x: 0, y: -yukseklik() * 0.05 };
+    const orta = (bosluk.ust + bosluk.alt - yukseklik()) / 2;
+    if (darEkran.matches) return { x: 0, y: secili || acikOlay ? -yukseklik() * 0.2 : orta };
     return { x: secili || acikOlay ? 0 : -10, y: secili ? -30 : orta };
   };
   // Kürenin ekrandaki boş alana sığdığı yükseklik.
   const genelYukseklik = () => {
-    const cap = sinema?.acik ? Math.min(innerWidth * 0.94, innerHeight * 0.78) : Math.min(innerWidth - (darEkran.matches ? 40 : 690), bosluk.alt - bosluk.ust - (darEkran.matches ? 20 : 10));
-    const yari = Math.atan(Math.tan(25 * Math.PI / 180) * Math.max(cap, 140) / innerHeight);
+    const cap = sinema?.acik ? Math.min(innerWidth * 0.94, yukseklik() * 0.78) : Math.min(innerWidth - (darEkran.matches ? 40 : 690), bosluk.alt - bosluk.ust - (darEkran.matches ? 20 : 10));
+    const yari = Math.atan(Math.tan(25 * Math.PI / 180) * Math.max(cap, 140) / yukseklik());
     return 1 / Math.sin(yari) - 1;
   };
 
@@ -181,6 +182,7 @@ async function baslat() {
 
   // Ülke özetini ya da (olay verilirse) o olayın ayrıntısını açar. Olayın ülkesi belirsizse küre uzakta kalır.
   function sec(ulke, klavyeden = false, olay = null) {
+    if (!secili && !acikOlay) basaDon();
     secili = ulke;
     acikOlay = olay;
     const taban = genelYukseklik();
@@ -210,6 +212,13 @@ async function baslat() {
     globe.pointOfView({ lat: ulke.lat, lng: ulke.lng, altitude: yukseklik }, sakin ? 0 : 1500);
   }
 
+  // Telefonda liste aşağıdayken küreye dönülür; özet kapanınca kalınan yer geri gelir.
+  let kalinanYer = 0;
+  const basaDon = () => {
+    kalinanYer = scrollY;
+    scrollTo({ top: 0, behavior: 'instant' });
+  };
+
   function birak() {
     if (!secili && !acikOlay) return;
     const odakIceride = document.activeElement.closest('.ozet');
@@ -223,7 +232,8 @@ async function baslat() {
     globe.pointOfView({ altitude: genelYukseklik() }, sakin ? 0 : 1200);
     sinirlar();
     donus();
-    if (odakIceride) $('ulke-sec').focus();
+    if (odakIceride) $('ulke-sec').focus({ preventScroll: true });
+    scrollTo({ top: kalinanYer, behavior: 'instant' });
   }
 
   const grafikle = () => {
@@ -262,6 +272,7 @@ async function baslat() {
     dugme.textContent = gunler ? 'Son 90 gün' : 'Okunamadı';
     if (!gunler || zaman) return;
     birak();
+    basaDon();
     zaman = new ZamanMakinesi({ gunler, surgu: $('zaman-surgu'), oynat: $('zaman-oynat'), goster: gunuGoster });
     document.body.classList.add('gecmiste');
     $('zaman').hidden = false;
@@ -306,6 +317,7 @@ async function baslat() {
   const sinemaAc = () => {
     zamanKapat();
     birak();
+    basaDon();
     sinema.ac();
     boyutla();
     donus();
@@ -360,8 +372,9 @@ async function baslat() {
     const b = basis;
     basis = null;
     if (!b || Math.hypot(e.clientX - b.x, e.clientY - b.y) > (e.pointerType === 'mouse' ? 5 : 12)) return;
-    const nokta = globe.toGlobeCoords(e.clientX, e.clientY);
     if (sinema.acik) return;
+    const kutu = kap.getBoundingClientRect();
+    const nokta = globe.toGlobeCoords(e.clientX - kutu.left, e.clientY - kutu.top);
     const ulke = nokta && ulkeBul(ulkeler, nokta, yon([nokta.lng, nokta.lat]), 0.02 * globe.pointOfView().altitude);
     if (ulke) sec(ulke); else birak();
   }, true);
@@ -393,11 +406,18 @@ async function baslat() {
 
   let girisBitis = performance.now() + GIRIS;
   const boyutla = () => {
-    globe.width(innerWidth).height(innerHeight);
+    globe.width(kap.clientWidth).height(yukseklik());
     boslukOlc();
     if (!secili && performance.now() > girisBitis) globe.pointOfView({ altitude: genelYukseklik() });
   };
-  addEventListener('resize', boyutla);
+  // Telefonda adres çubuğu her kaydırmada "resize" gönderir; küre alanı değişmediyse yakınlık bozulmasın.
+  let olcu = '';
+  addEventListener('resize', () => {
+    const yeni = `${kap.clientWidth}x${yukseklik()}`;
+    if (yeni === olcu) return;
+    olcu = yeni;
+    boyutla();
+  });
 
   boslukOlc();
   // Açılış: küre uzaktan yaklaşır.

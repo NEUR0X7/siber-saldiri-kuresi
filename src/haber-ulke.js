@@ -17,11 +17,16 @@ const EN = {
   ET: ['Ethiopian'], ZA: ['South African'], CI: ['Ivory Coast'], CD: ['DR Congo', 'DRC'], CA: ['Canadian'], MX: ['Mexican'], BR: ['Brazilian'],
   AR: ['Argentine', 'Argentinian'], CL: ['Chilean'], CO: ['Colombian'], PE: ['Peruvian'], VE: ['Venezuelan'], CU: ['Cuban'], GE: ['Georgian'],
 };
+// Her ülkede bulunan kurumlar: başlıkta başka bir ülke varsa Türkiye sayılmaz ("Fransa'da İçişleri Bakanlığı'na siber saldırı").
+const GENEL_KURUM = ['Emniyet', 'Jandarma', 'İçişleri Bakanı', 'İçişleri Bakanlığı'];
 const TR = {
-  // Yerli haberler çoğu zaman "Türkiye" demez; kurum ve büyükşehir adları da Türkiye sayılır.
+  // Yerli haberler çoğu zaman "Türkiye" demez; kurum, marka ve büyükşehir adları da Türkiye sayılır.
   TR: ['Türk', 'USOM', 'Siber Güvenlik Başkanlığı', 'BTK', 'KVKK', 'TÜBİTAK', 'BDDK', 'TCMB', 'MASAK', 'TBMM', 'EGM', 'MEB', 'SGK', 'PTT', 'THY', 'ASELSAN',
-    'HAVELSAN', 'Emniyet', 'Jandarma', 'İçişleri Bakanı', 'İçişleri Bakanlığı', 'e-Devlet', 'Yargıtay', 'Danıştay', 'İstanbul', 'Ankara', 'İzmir', 'Bursa',
-    'Antalya', 'Adana', 'Konya', 'Gaziantep', 'Kocaeli', 'Mersin', 'Diyarbakır', 'Kayseri', 'Samsun', 'Eskişehir', 'Trabzon', 'Sakarya'],
+    'HAVELSAN', 'ROKETSAN', 'Baykar', 'AFAD', 'ÖSYM', 'YÖK', 'TCDD', 'TRT', 'İBB', 'e-Devlet', 'e-Nabız', 'Yargıtay', 'Danıştay',
+    'Ekşi Sözlük', 'Trendyol', 'Hepsiburada', 'Yemeksepeti', 'Sahibinden', 'Turkcell', 'TurkNet', 'Paribu', 'BtcTurk', 'Papara', 'Akbank', 'İş Bankası',
+    'Ziraat Bankası', 'Halkbank', 'VakıfBank', 'Yapı Kredi', 'Garanti BBVA', 'Pegasus Hava', 'Arçelik', 'Vestel', 'Tüpraş', 'Togg',
+    'İstanbul', 'Ankara', 'İzmir', 'Bursa', 'Antalya', 'Adana', 'Konya', 'Gaziantep', 'Kocaeli', 'Mersin', 'Diyarbakır', 'Kayseri', 'Samsun', 'Eskişehir',
+    'Trabzon', 'Sakarya', ...GENEL_KURUM],
   US: ['ABD', 'Amerika', 'Amerikan'], GB: ['İngiltere', 'İngiliz'], RU: ['Rus'], DE: ['Alman'], FR: ['Fransız'], GR: ['Yunan'], UA: ['Ukrayna'],
   JP: ['Japon'], IT: ['İtalyan'], ES: ['İspanyol'], NL: ['Hollanda'], AE: ['BAE'], KR: ['Güney Kore'], KP: ['Kuzey Kore'], CN: ['Çin'],
 };
@@ -54,10 +59,27 @@ export function haberleriAyir(haberler, kodlar) {
   const ulkeler = new Map();
   for (const h of haberler) {
     const { kalip, kod } = dilKalibi(h.dil, kodlar);
-    const gecen = new Set(h.resmi ? [] : [...h.baslik.matchAll(kalip)].map((m) => kod.get(m[1])));
+    const adlar = h.resmi ? [] : [...h.baslik.matchAll(kalip)].map((m) => m[1]);
+    const belirli = adlar.filter((a) => !GENEL_KURUM.includes(a));
+    const gecen = new Set((belirli.length ? belirli : adlar).map((a) => kod.get(a)));
     const ekle = (k, kayit) => ulkeler.set(k, [...(ulkeler.get(k) ?? []), kayit]);
     for (const k of gecen) ekle(k, h);
     if (!gecen.size && h.ulke) ekle(h.ulke, h.resmi ? h : { ...h, basindan: true });
   }
   return ulkeler;
+}
+
+// Her siber haberde geçebilen kökler iki haberin aynı olay olduğunu göstermez.
+const SIRADAN = new Set(`bir ile için yeni son tüm çok daha olan siber veri veril saldı güven ihlal hacke hackl hack sızdı sızın kişis kişi türki
+milyo bin bilgi açığı yazıl zarar fidye şirke uğrad etkil yapay zeka göre karşı sonra olabi parol kulla uyarı`.split(/\s+/));
+const kokler = (h) => new Set((h.tr ?? h.baslik).toLocaleLowerCase('tr').match(/[\p{L}\p{N}]{3,}/gu)?.map((s) => s.slice(0, 5)).filter((s) => !SIRADAN.has(s)));
+
+// Aynı olayı anlatan haberlerden yalnızca ilki kalır.
+export function tekilOlaylar(haberler) {
+  const kalan = [];
+  for (const h of haberler) {
+    const k = kokler(h);
+    if (!kalan.some((b) => [...k].filter((s) => b.k.has(s)).length >= 2)) kalan.push({ h, k });
+  }
+  return kalan.map((b) => b.h);
 }
